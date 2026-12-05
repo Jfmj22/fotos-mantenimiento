@@ -1,0 +1,186 @@
+// Vista "Subir": escoger fotos y enviarlas a la carpeta del grupo.
+import { llamarConProgreso, aBase64 } from './api.js';
+import { SUBIDAS_SIMULTANEAS, REINTENTOS } from './config.js';
+import { $, fechaHoy, tamanoLegible, escapar, aviso, enParalelo } from './util.js';
+
+const CLAVE_RECIENTES = 'fm_recientes';
+let cola = [];        // { id, archivo, nombre, estado, progreso, error }
+let subiendo = false;
+let siguienteId = 1;
+
+/* ---------- Nombre del grupo ---------- */
+
+function carpetaFinal() {
+  const g = $('#grupo').value.trim();
+  return g ? `${fechaHoy()} ${g}` : '';
+}
+
+function recientes() {
+  try { return JSON.parse(localStorage.getItem(CLAVE_RECIENTES)) || []; } catch { return []; }
+}
+
+function guardarReciente(nombre) {
+  const lista = [nombre, ...recientes().filter((n) => n.toLowerCase() !== nombre.toLowerCase())].slice(0, 8);
+  try { localStorage.setItem(CLAVE_RECIENTES, JSON.stringify(lista)); } catch { }
+  pintarRecientes();
+}
+
+function pintarRecientes() {
+  const cont = $('#recientes');
+  cont.innerHTML = recientes()
+    .map((n) => `<button type="button" class="chip">${escapar(n)}</button>`)
+    .join('');
+}
+
+function actualizarCarpeta() {
+  $('#carpeta-final').textContent = carpetaFinal() || '—';
+  actualizarBotones();
+}
+
+/* ---------- Cola de fotos ---------- */
+
+function agregar(archivos, deCamara) {
+  for (const archivo of archivos) {
+    if (!archivo.type.startsWith('image/')) continue;
+    let nombre = archivo.name || 'foto.jpg';
+    // La cámara suele llamar todas las fotos "image.jpg": se renombran.
+    if (deCamara || /^image\.\w+$/i.test(nombre)) {
+      const ext = (nombre.split('.').pop() || 'jpg').toLowerCase();
+      const h = new Date().toTimeString().slice(0, 8).replace(/:/g, '');
+      nombre = `foto_${h}_${Math.random().toString(36).slice(2, 6)}.${ext}`;
+    }
+    // Evita agregar dos veces la misma foto.
+    if (cola.some((c) => c.nombre === nombre && c.archivo.size === archivo.size)) continue;
+    cola.push({ id: siguienteId++, archivo, nombre, estado: 'espera', progreso: 0, error: '' });
+  }
+  pintarCola();
+}
+
+const ICONOS = { espera: '⏳', subiendo: '⬆️', ok: '✅', error: '❌' };
+
+function pintarCola() {
+  $('#cola').innerHTML = cola.map((c) => `
+    <li class="item-cola ${c.estado}" data-id="${c.id}">
+      <span class="icono">${ICONOS[c.estado]}</span>
+      <span class="nombre">${escapar(c.nombre)}<small>${tamanoLegible(c.archivo.size)}${c.error ? ' · ' + escapar(c.error) : ''}</small></span>
+      ${c.estado === 'espera' && !subiendo ? '<button class="quitar" title="Quitar">✕</button>' : ''}
+      <span class="progreso" style="width:${Math.round(c.progreso * 100)}%"></span>
+    </li>`).join('');
+  actualizarResumen();
+  actualizarBotones();
+}
+
+function pintarItem(c) {
+  const li = document.querySelector(`.item-cola[data-id="${c.id}"]`);
+  if (!li) return pintarCola();
+  li.className = `item-cola ${c.estado}`;
+  li.querySelector('.icono').textContent = ICONOS[c.estado];
+  li.querySelector('.progreso').style.width = Math.round(c.progreso * 100) + '%';
+  li.querySelector('small').textContent = tamanoLegible(c.archivo.size) + (c.error ? ' · ' + c.error : '');
+  actualizarResumen();
+}
+
+function actualizarResumen() {
+  if (!cola.length) return ($('#resumen-cola').textContent = 'No hay fotos seleccionadas.');
+  const ok = cola.filter((c) => c.estado === 'ok').length;
+  const err = cola.filter((c) => c.estado === 'error').length;
+  const total = cola.reduce((s, c) => s + c.archivo.size, 0);
+  let t = `${cola.length} fotos (${tamanoLegible(total)})`;
+  if (ok || err) t += ` · ${ok} subidas`;
+  if (err) t += ` · ${err} fallidas`;
+  $('#resumen-cola').textContent = t;
+}
+
+function actualizarBotones() {
+  const pendientes = cola.some((c) => c.estado === 'espera');
+  const fallidas = cola.some((c) => c.estado === 'error');
+  $('#btn-subir').disabled = subiendo || !pendientes || !carpetaFinal();
+  $('#btn-reintentar').classList.toggle('oculto', subiendo || !fallidas);
+  $('#btn-limpiar').disabled = subiendo;
+  $('#grupo').disabled = subiendo;
+}
+
+/* ---------- Subida ---------- */
+
+const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function subirUna(c, carpeta) {
+  for (let intento = 1; intento <= REINTENTOS; intento++) {
+    try {
+      c.estado = 'subiendo'; c.progreso = 0; c.error = '';
+      pintarItem(c);
+      const datos = await aBase64(c.archivo);
+      await llamarConProgreso('subir', {
+        carpeta, nombre: c.nombre, tipo: c.archivo.type, tamano: c.archivo.size, datos,
+      }, (p) => { c.progreso = p * 0.95; pintarItem(c); });
+      c.estado = 'ok'; c.progreso = 1;
+      pintarItem(c);
+      return;
+    } catch (err) {
+      c.error = err.message;
+      if (/PIN|intentos/i.test(err.message) || intento === REINTENTOS) break;
+      await esperar(2000 * intento);
+    }
+  }
+  c.estado = 'error'; c.progreso = 0;
+  pintarItem(c);
+}
+
+async function subirPendientes() {
+  const carpeta = carpetaFinal();
+  if (!carpeta || subiendo) return;
+  const pendientes = cola.filter((c) => c.estado === 'espera');
+  if (!pendientes.length) return;
+
+  subiendo = true;
+  pintarCola();
+  guardarReciente($('#grupo').value.trim());
+
+  // Evita que la pantalla se apague mientras sube.
+  let bloqueo = null;
+  try { bloqueo = await navigator.wakeLock?.request('screen'); } catch { }
+
+  await enParalelo(pendientes, SUBIDAS_SIMULTANEAS, (c) => subirUna(c, carpeta));
+
+  try { await bloqueo?.release(); } catch { }
+  subiendo = false;
+  pintarCola();
+
+  const fallidas = cola.filter((c) => c.estado === 'error').length;
+  aviso(fallidas ? `Terminó con ${fallidas} fallidas. Toca "Reintentar".` : '✅ Todas las fotos se subieron', 5000);
+}
+
+/* ---------- Inicio ---------- */
+
+export function iniciarSubir() {
+  pintarRecientes();
+  actualizarCarpeta();
+
+  $('#grupo').addEventListener('input', actualizarCarpeta);
+  $('#recientes').addEventListener('click', (e) => {
+    if (!e.target.classList.contains('chip') || subiendo) return;
+    $('#grupo').value = e.target.textContent;
+    actualizarCarpeta();
+  });
+
+  $('#in-galeria').addEventListener('change', (e) => { agregar(e.target.files, false); e.target.value = ''; });
+  $('#in-camara').addEventListener('change', (e) => { agregar(e.target.files, true); e.target.value = ''; });
+
+  $('#cola').addEventListener('click', (e) => {
+    if (!e.target.classList.contains('quitar')) return;
+    const id = Number(e.target.closest('li').dataset.id);
+    cola = cola.filter((c) => c.id !== id);
+    pintarCola();
+  });
+
+  $('#btn-subir').addEventListener('click', subirPendientes);
+  $('#btn-reintentar').addEventListener('click', () => {
+    cola.forEach((c) => { if (c.estado === 'error') { c.estado = 'espera'; c.error = ''; } });
+    subirPendientes();
+  });
+  $('#btn-limpiar').addEventListener('click', () => { cola = []; pintarCola(); });
+
+  window.addEventListener('beforeunload', (e) => {
+    if (subiendo) { e.preventDefault(); e.returnValue = ''; }
+  });
+}
