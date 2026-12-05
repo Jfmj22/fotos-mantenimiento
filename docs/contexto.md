@@ -51,7 +51,8 @@ App web (PWA) de Jhon Faver Mendoza Javela para reemplazar WhatsApp al pasar las
 | `js/pin.js` | Guarda PIN y rol (localStorage si "Recordar", si no sessionStorage) |
 | `js/iconos.js` | Íconos SVG de línea (estilo Lucide); `<i data-ico="nombre">` en el HTML |
 | `js/util.js` | Utilidades: fechas, avisos, hojas, descargas, `enParalelo` |
-| `sw.js` / `manifest.json` / `icons/` | PWA: red primero **sin caché HTTP** (`cache: 'no-cache'`), share target |
+| `icons/` | Ícono elegido: arco de túnel naranja + cámara blanca sobre azul (`icono.svg`; PNG 192/512 y `icon-maskable-512.png`) |
+| `sw.js` / `manifest.json` | PWA: red primero **sin caché HTTP** (`cache: 'no-cache'`), share target |
 | `apps-script/Codigo.gs` | Servidor en Google (copiar y pegar en script.google.com) |
 | `docs/instalacion.md` | Guía de instalación |
 
@@ -82,6 +83,7 @@ App web (PWA) de Jhon Faver Mendoza Javela para reemplazar WhatsApp al pasar las
 - [ ] Versión nativa Android con acceso por IP local.
 
 ## Historial
+- 2026-12-05 — Ícono nuevo (túnel + cámara), también en la pantalla del PIN.
 - 2026-12-05 — Cámara más fluida: vista previa 1280×720 a 30 fps; la foto se toma con `takePhoto()` a la resolución máxima del sensor (`getPhotoCapabilities`).
 - 2026-12-05 — Cambiar de periodo (meses cercanos siempre visibles), botones de equipos editables en Ajustes (guardados en el script), subidas de compañeros en carpeta aparte con su nombre, **Mover** fotos entre carpetas. Script v4.
 - 2026-12-05 — **Periodos** Alturas / Suelo 1 / Suelo 2 (carpetas `Periodo/Día Sector`), botones de equipo en la cámara, descargar periodo completo. Script v3: rutas anidadas (`carpetaRuta_`), `rutaDe_`, `dentroDeRaiz_` hasta 4 niveles.
