@@ -77,6 +77,8 @@ App web (PWA) de Jhon Faver Mendoza Javela para reemplazar WhatsApp al pasar las
 ## Pendiente / ideas
 - [x] `SCRIPT_URL` real puesta en `js/config.js` (2026-12-05).
 - [ ] Extras: nota/OT por carpeta, renombrar o borrar carpetas desde la app, ver el espacio de Drive.
+- [ ] **Automatizar el script con clasp + GitHub Actions** (acordado para cuando el usuario esté en el PC): activar la API de Apps Script, `npx @google/clasp login`, guardar la llave como secreto del repo, y pasar el ID del script y el ID de la implementación. Mientras tanto el script se actualiza a mano.
+- [ ] Avance por equipos (cuando el usuario pase la lista de equipos y sectores).
 - [ ] Versión nativa Android con acceso por IP local.
 
 ## Historial
