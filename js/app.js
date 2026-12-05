@@ -48,7 +48,12 @@ async function atenderCompartidos() {
   const c = await elegirCarpeta(`¿Dónde guardo ${archivos.length} ${archivos.length === 1 ? 'foto' : 'fotos'}?`);
   borrarCompartidos();
   if (!c) return aviso('No se subieron las fotos compartidas');
-  agregarFotos(archivos, c.nombre);
+  // Solo las que no estén ya en esa carpeta.
+  let yaSubidas = null;
+  try { yaSubidas = new Set((await llamar('archivos', { carpetaId: c.id })).archivos.map((a) => a.nombre)); } catch { }
+  let omitidas = 0;
+  const n = agregarFotos(archivos, c.nombre, { yaSubidas, alOmitir: (k) => { omitidas = k; } });
+  if (omitidas) aviso(n ? `Subiendo ${n} · ${omitidas} ya estaban` : `Todas ya estaban en la carpeta (${omitidas})`, 4000);
   location.hash = `#carpeta/${c.id}`;
 }
 

@@ -76,8 +76,12 @@ function nuevoItem(datos) {
 // Agrega fotos a la cola de una carpeta y empieza a subir. Devuelve cuántas agregó.
 // original: true = subir sin comprimir (botón HD de la cámara). Si no se
 // indica, se usa lo escogido en Ajustes (por defecto, comprimidas).
-export function agregarFotos(archivos, carpeta, { deCamara = false, original } = {}) {
+// yaSubidas (opcional): Set con los nombres que ya están en esa carpeta en
+// Drive; esas se omiten (así, al volver a escoger las mismas fotos, solo se
+// suben las que faltan). alOmitir(n) avisa cuántas se omitieron.
+export function agregarFotos(archivos, carpeta, { deCamara = false, original, yaSubidas = null, alOmitir = null } = {}) {
   const sinComprimir = original ?? (calidadGuardada() === 'original');
+  let omitidas = 0;
   const nuevos = [];
   for (const archivo of archivos) {
     if (!esFoto(archivo)) continue;
@@ -86,12 +90,15 @@ export function agregarFotos(archivos, carpeta, { deCamara = false, original } =
     if (deCamara || /^image\.\w+$/i.test(nombre)) {
       nombre = nombreCamara((nombre.split('.').pop() || 'jpg').toLowerCase());
     }
-    if (items.some((c) => c.carpeta === carpeta && c.nombre === nombre && c.archivo.size === archivo.size)) continue;
+    if (items.some((c) => c.carpeta === carpeta && c.nombre === nombre && c.archivo.size === archivo.size)) { omitidas++; continue; }
+    // Comprimidas se guardan como .jpg: se compara también con ese nombre.
+    if (yaSubidas && (yaSubidas.has(nombre) || yaSubidas.has(nombre.replace(/\.\w+$/, '') + '.jpg'))) { omitidas++; continue; }
     nuevos.push(nuevoItem({
       clave: `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
       archivo, nombre, carpeta, estado: 'espera',
     }));
   }
+  alOmitir?.(omitidas);
   if (!nuevos.length) return 0;
   avisar();
   nuevos.forEach((c) => { c.sinComprimir = sinComprimir; colaPreparar.push(c); });

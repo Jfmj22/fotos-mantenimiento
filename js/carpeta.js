@@ -46,6 +46,9 @@ export async function abrirCarpeta(id) {
 
 export function carpetaActual() { return actual; }
 
+// Nombres de las fotos que ya están en Drive en la carpeta abierta.
+function nombresEnCarpeta() { return new Set(archivos.map((a) => a.nombre)); }
+
 const esPapelera = () => !!actual?.nombre?.startsWith(PAPELERA + '/');
 
 // En la papelera: sin cámara ni galería; se restaura o se borra definitivo.
@@ -405,8 +408,10 @@ export function iniciarCarpeta() {
 
   $('#btn-volver').addEventListener('click', () => { location.hash = '#carpetas'; });
   $('#in-galeria').addEventListener('change', (e) => {
-    const n = agregarFotos(e.target.files, actual.nombre);
-    if (n) aviso(`Subiendo ${n} fotos…`);
+    let omitidas = 0;
+    const n = agregarFotos(e.target.files, actual.nombre, { yaSubidas: nombresEnCarpeta(), alOmitir: (k) => { omitidas = k; } });
+    const extra = omitidas ? ` · ${omitidas} ya estaban` : '';
+    aviso(n ? `Subiendo ${n} ${n === 1 ? 'foto' : 'fotos'}${extra}` : `Todas ya estaban en la carpeta (${omitidas})`, 4000);
     e.target.value = '';
   });
   $('#in-camara').addEventListener('change', (e) => {
