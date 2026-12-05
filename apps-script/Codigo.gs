@@ -24,7 +24,7 @@ const props = PropertiesService.getScriptProperties();
 /* ---------- Entrada ---------- */
 
 function doGet() {
-  return json_({ ok: true, app: 'fotos-mantenimiento', version: 2 });
+  return json_({ ok: true, app: 'fotos-mantenimiento', version: 3 });
 }
 
 function doPost(e) {
@@ -118,19 +118,28 @@ function raiz_() {
   return carpeta;
 }
 
-// Busca o crea la carpeta del grupo. El candado evita carpetas
-// duplicadas cuando llegan varias fotos al mismo tiempo.
-function carpetaGrupo_(nombre) {
+// Busca o crea la carpeta de una ruta "Periodo/Sector" dentro de la
+// carpeta principal. El candado evita carpetas duplicadas cuando llegan
+// varias fotos al mismo tiempo.
+function carpetaRuta_(ruta) {
+  const partes = String(ruta || '').split('/').map(limpiarNombre_).filter(String);
+  if (!partes.length) throw new Error('Falta el nombre de la carpeta');
   const lock = LockService.getScriptLock();
   lock.waitLock(30000);
   try {
-    const raiz = raiz_();
-    const it = raiz.getFoldersByName(nombre);
-    return it.hasNext() ? it.next() : raiz.createFolder(nombre);
+    let actual = raiz_();
+    partes.forEach((p) => {
+      const it = actual.getFoldersByName(p);
+      actual = it.hasNext() ? it.next() : actual.createFolder(p);
+    });
+    return { carpeta: actual, ruta: partes.join('/') };
   } finally {
     lock.releaseLock();
   }
 }
+
+// Periodos: carpetas "AAAA-MM · Tipo" dentro de la principal.
+const ES_PERIODO = /^\d{4}-\d{2} · /;
 
 function limpiarNombre_(s) {
   return String(s || '').replace(/[\\/:*?"<>|]/g, '-').replace(/\s+/g, ' ').trim().slice(0, 120);
@@ -139,12 +148,10 @@ function limpiarNombre_(s) {
 /* ---------- Acciones ---------- */
 
 function subir_(req) {
-  const carpetaNombre = limpiarNombre_(req.carpeta);
   const archivoNombre = limpiarNombre_(req.nombre) || ('foto_' + Date.now() + '.jpg');
-  if (!carpetaNombre) throw new Error('Falta el nombre de la carpeta');
   if (!req.datos) throw new Error('No llegó la foto');
 
-  const carpeta = carpetaGrupo_(carpetaNombre);
+  const carpeta = carpetaRuta_(req.carpeta).carpeta;
 
   // Si la foto ya está (mismo nombre y tamaño), no se repite: así los
   // reintentos no crean copias.
@@ -161,35 +168,65 @@ function subir_(req) {
 }
 
 function crearCarpeta_(req) {
-  const nombre = limpiarNombre_(req.nombre);
-  if (!nombre) throw new Error('Falta el nombre de la carpeta');
-  const c = carpetaGrupo_(nombre);
-  return { id: c.getId(), nombre: c.getName(), fecha: c.getDateCreated().getTime() };
+  const r = carpetaRuta_(req.nombre);
+  return { id: r.carpeta.getId(), nombre: r.ruta, fecha: r.carpeta.getDateCreated().getTime() };
 }
 
+// Devuelve los periodos y todas las carpetas de trabajo. El "nombre" de
+// cada carpeta es su ruta: "2026-12 · Alturas/2026-12-05 Galería 3".
+// Las carpetas sueltas (de antes de los periodos) quedan sin periodo.
 function listarCarpetas_() {
-  const it = raiz_().getFolders();
+  const periodos = [];
   const lista = [];
+  const it = raiz_().getFolders();
   while (it.hasNext()) {
     const f = it.next();
-    lista.push({ id: f.getId(), nombre: f.getName(), fecha: f.getDateCreated().getTime() });
+    const nombre = f.getName();
+    if (ES_PERIODO.test(nombre)) {
+      periodos.push({ id: f.getId(), nombre });
+      const hijas = f.getFolders();
+      while (hijas.hasNext()) {
+        const h = hijas.next();
+        lista.push({ id: h.getId(), nombre: nombre + '/' + h.getName(), periodo: nombre, fecha: h.getDateCreated().getTime() });
+      }
+    } else {
+      lista.push({ id: f.getId(), nombre, periodo: '', fecha: f.getDateCreated().getTime() });
+    }
   }
-  lista.sort((a, b) => b.fecha - a.fecha);
-  return { carpetas: lista };
+  lista.sort((a, b) => b.nombre.split('/').pop().localeCompare(a.nombre.split('/').pop()) || b.fecha - a.fecha);
+  periodos.sort((a, b) => b.nombre.localeCompare(a.nombre));
+  return { periodos, carpetas: lista };
 }
 
 // Solo se permite leer carpetas y fotos que estén dentro de la carpeta
 // principal (nunca el resto de tu Drive).
 function dentroDeRaiz_(item) {
   const raizId = raiz_().getId();
-  const padres = item.getParents();
-  while (padres.hasNext()) {
-    const p = padres.next();
-    if (p.getId() === raizId) return true;
-    const abuelos = p.getParents();
-    while (abuelos.hasNext()) if (abuelos.next().getId() === raizId) return true;
+  let nivel = [item];
+  for (let i = 0; i < 4 && nivel.length; i++) {
+    const siguiente = [];
+    for (const x of nivel) {
+      const padres = x.getParents();
+      while (padres.hasNext()) {
+        const p = padres.next();
+        if (p.getId() === raizId) return true;
+        siguiente.push(p);
+      }
+    }
+    nivel = siguiente;
   }
   throw new Error('Sin acceso a ese elemento');
+}
+
+// Ruta "Periodo/Carpeta" de una carpeta (o solo su nombre si está suelta).
+function rutaDe_(carpeta) {
+  const raizId = raiz_().getId();
+  const padres = carpeta.getParents();
+  if (padres.hasNext()) {
+    const p = padres.next();
+    if (p.getId() !== raizId) return p.getName() + '/' + carpeta.getName();
+  }
+  return carpeta.getName();
 }
 
 function listarArchivos_(req) {
@@ -202,7 +239,7 @@ function listarArchivos_(req) {
     lista.push({ id: f.getId(), nombre: f.getName(), tamano: f.getSize(), tipo: f.getMimeType() });
   }
   lista.sort((a, b) => a.nombre.localeCompare(b.nombre));
-  return { nombre: carpeta.getName(), archivos: lista };
+  return { nombre: rutaDe_(carpeta), archivos: lista };
 }
 
 function miniatura_(req) {

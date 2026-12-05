@@ -8,7 +8,7 @@
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icons/icon-192.png">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
-  <link rel="stylesheet" href="css/estilos.css?v=5">
+  <link rel="stylesheet" href="css/estilos.css?v=6">
 </head>
 <body>
   <p id="aviso-escritorio" class="aviso-escritorio oculto">
@@ -42,9 +42,11 @@
       <button id="btn-recargar" class="btn-icono" aria-label="Actualizar"><i data-ico="recargar"></i></button>
     </header>
     <div class="contenido">
+      <div id="periodos" class="periodos"></div>
+      <div id="periodo-info" class="periodo-info"></div>
       <div class="buscador">
         <i data-ico="buscar"></i>
-        <input id="buscar" type="search" placeholder="Buscar carpeta (ej: SOS 1)">
+        <input id="buscar" type="search" placeholder="Buscar en todos los periodos">
       </div>
       <ul id="lista-carpetas" class="lista-carpetas"></ul>
     </div>
@@ -153,8 +155,10 @@
     <form id="form-nueva" class="hoja">
       <div class="hoja-asa"></div>
       <h2>Nueva carpeta</h2>
-      <label for="nombre-nueva">Nombre</label>
-      <input id="nombre-nueva" type="text" maxlength="100" placeholder="Ej: SOS 1 túnel principal" autocomplete="off" required>
+      <label>Periodo</label>
+      <div id="periodo-nueva" class="periodos en-hoja"></div>
+      <label for="nombre-nueva">Sector o lugar</label>
+      <input id="nombre-nueva" type="text" maxlength="100" placeholder="Ej: Cielo abierto T1–T2, Galería 3" autocomplete="off" required>
       <p class="ayuda">Se guardará como <b id="vista-previa-nueva">—</b></p>
       <div id="recientes" class="chips"></div>
       <div class="hoja-botones">
@@ -195,6 +199,7 @@
       <span id="cam-carpeta" class="cam-carpeta"></span>
       <button id="cam-linterna" class="cam-btn oculto" aria-label="Linterna"><i data-ico="linterna"></i></button>
     </div>
+    <div id="cam-equipos" class="cam-equipos"></div>
     <div class="cam-abajo">
       <img id="cam-ultima" class="cam-ultima" alt="">
       <button id="cam-disparar" class="cam-disparador" aria-label="Tomar foto"></button>
@@ -205,6 +210,6 @@
   <div id="aviso" class="aviso oculto"></div>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" defer></script>
-  <script type="module" src="js/app.js?v=5"></script>
+  <script type="module" src="js/app.js?v=6"></script>
 </body>
 </html>

@@ -4,17 +4,18 @@ import { $, fechaHoy, aviso, escapar } from './util.js';
 import { icono } from './iconos.js';
 import { agregarFotos, itemsDe, resumen, reintentar, suscribir } from './cola.js';
 import { camaraDisponible, abrirCamara } from './camara.js';
+import { periodoActual, equiposDe } from './periodos.js';
 
 let enEspera = [];   // fotos compartidas que llegaron antes de escribir el nombre
 
 function carpeta() {
   const g = $('#grupo-comp').value.trim();
-  return g ? `${fechaHoy()} ${g}` : '';
+  return g ? `${periodoActual()}/${fechaHoy()} ${g}` : '';
 }
 
 function pintar() {
   const c = carpeta();
-  $('#carpeta-comp').textContent = c || '—';
+  $('#carpeta-comp').textContent = c ? c.replace('/', ' › ') : '—';
   const items = c ? itemsDe(c) : [];
   const pendientes = enEspera.map((f) => ({ url: URL.createObjectURL(f), estado: 'espera' }));
   $('#grilla-comp').innerHTML = [...pendientes, ...items].map((i) => `
@@ -61,7 +62,7 @@ export function iniciarCompanero() {
     if (!c) { aviso('Primero escribe el nombre del grupo'); return $('#grupo-comp').focus(); }
     if (!camaraDisponible()) return aviso('Este navegador no permite usar la cámara');
     try {
-      await abrirCamara($('#grupo-comp').value.trim(), (f) => agregarFotos([f], c, { deCamara: true }));
+      await abrirCamara($('#grupo-comp').value.trim(), (f) => agregarFotos([f], c), equiposDe(periodoActual()));
     } catch (err) { aviso(err.message, 4000); }
   });
   $('#estado-comp').addEventListener('click', (e) => {

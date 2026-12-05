@@ -7,10 +7,10 @@ export async function bajarUna(id) {
   return new Blob([deBase64(r.datos)], { type: r.tipo });
 }
 
-export async function descargarFotos(nombreZip, archivos, alEstado = () => {}) {
+export async function descargarFotos(nombreZip, archivos, alEstado = () => {}, { siempreZip = false } = {}) {
   if (!archivos.length) return;
 
-  if (archivos.length === 1) {
+  if (archivos.length === 1 && !siempreZip) {
     alEstado('Descargando…');
     descargarBlob(await bajarUna(archivos[0].id), archivos[0].nombre);
     alEstado('');
@@ -27,8 +27,10 @@ export async function descargarFotos(nombreZip, archivos, alEstado = () => {}) {
   await enParalelo(archivos, 3, async (a) => {
     try {
       const r = await llamar('descargar', { id: a.id });
-      let nombre = r.nombre;
-      for (let k = 2; usados.has(nombre); k++) nombre = r.nombre.replace(/(\.\w+)?$/, `_${k}$1`);
+      // Si viene de varias carpetas (periodo completo), cada una va en su subcarpeta del ZIP.
+      const base = a.carpeta ? `${a.carpeta}/${r.nombre}` : r.nombre;
+      let nombre = base;
+      for (let k = 2; usados.has(nombre); k++) nombre = base.replace(/(\.\w+)?$/, `_${k}$1`);
       usados.add(nombre);
       zip.file(nombre, deBase64(r.datos), { binary: true });
     } catch { fallidas.push(a.nombre); }

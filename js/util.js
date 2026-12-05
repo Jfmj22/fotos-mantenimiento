@@ -9,7 +9,9 @@ export function fechaHoy() {
 }
 
 // "2026-12-05 SOS 1 túnel" → { titulo: "SOS 1 túnel", fecha: "vie, 5 dic 2026" }
-export function partirNombre(nombre) {
+// Si viene una ruta "Periodo/Carpeta" se usa solo la última parte.
+export function partirNombre(ruta) {
+  const nombre = String(ruta || '').split('/').pop();
   const m = /^(\d{4})-(\d{2})-(\d{2})\s+(.*)$/.exec(nombre);
   if (!m) return { titulo: nombre, fecha: '' };
   const d = new Date(+m[1], +m[2] - 1, +m[3]);

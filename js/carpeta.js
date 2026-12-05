@@ -7,6 +7,7 @@ import { agregarFotos, itemsDe, resumen, reintentar, suscribir } from './cola.js
 import { camaraDisponible, abrirCamara } from './camara.js';
 import { descargarFotos, bajarUna } from './descargar.js';
 import { obtenerCarpetas, buscarCarpeta } from './carpetas.js';
+import { equiposDe, infoPeriodo } from './periodos.js';
 
 let actual = null;          // { id, nombre }
 let archivos = [];          // de Drive: { id, nombre, tamano }
@@ -45,7 +46,9 @@ export function carpetaActual() { return actual; }
 function pintarCabecera() {
   const { titulo, fecha } = partirNombre(actual.nombre || 'Carpeta');
   $('#carpeta-titulo').textContent = titulo;
-  $('#carpeta-sub').textContent = [fecha, archivos.length ? `${archivos.length} fotos` : ''].filter(Boolean).join(' · ');
+  const ruta = (actual.nombre || '').split('/');
+  const tipo = ruta.length > 1 ? infoPeriodo(ruta[0]).tipo : '';
+  $('#carpeta-sub').textContent = [fecha, tipo, archivos.length ? `${archivos.length} fotos` : ''].filter(Boolean).join(' · ');
 }
 
 /* ---------- Grilla ---------- */
@@ -154,7 +157,7 @@ function actualizarSeleccion() {
 async function descargar(lista) {
   if (!lista.length) return aviso('No hay fotos para descargar');
   try {
-    const r = await descargarFotos(actual.nombre, lista, (t) => t && aviso(t, 60000));
+    const r = await descargarFotos(actual.nombre.split('/').pop(), lista, (t) => t && aviso(t, 60000));
     aviso(r?.fallidas?.length ? `ZIP listo, faltaron ${r.fallidas.length} fotos` : '✅ Descarga lista', 4000);
   } catch (err) {
     aviso(err.message, 5000);
@@ -207,7 +210,7 @@ export function iniciarCarpeta() {
   $('#btn-camara').addEventListener('click', async () => {
     if (!camaraDisponible()) return $('#in-camara').click();
     try {
-      await abrirCamara(partirNombre(actual.nombre).titulo, (f) => agregarFotos([f], actual.nombre, { deCamara: true }));
+      await abrirCamara(partirNombre(actual.nombre).titulo, (f) => agregarFotos([f], actual.nombre), equiposDe(actual.nombre.split('/')[0]));
       alCambiarCola();
     } catch (err) {
       aviso(err.message + '. Se abrirá la cámara del teléfono.', 4000);

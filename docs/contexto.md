@@ -5,13 +5,21 @@
 ## Qué es
 App web (PWA) de Jhon Faver Mendoza Javela para reemplazar WhatsApp al pasar las fotos de mantenimiento (SOS, CCTV, DAI…) del celular al PC y subir las órdenes de trabajo. Las fotos quedan en su Google Drive, carpeta **Fotos Mantenimiento**, y **se guardan siempre**.
 
+### Organización del trabajo (ciclo de 3 meses)
+- 1 mes de **Alturas** (por sectores: cielos abiertos entre túneles, túneles cortos, galerías dentro del túnel; equipos: domos, antenas, CLV, AFL, PMV, altavoces).
+- 2 meses de **Suelo** (SOS, subestaciones, galerías, cuartos técnicos): **Suelo 1** hasta la mitad del túnel principal, **Suelo 2** de la mitad en adelante.
+- Diciembre 2026 = Alturas, enero 2027 = Suelo 1, febrero 2027 = Suelo 2, y se repite (`CICLO` en `js/config.js`).
+- En Drive: `Fotos Mantenimiento / 2026-12 · Alturas / 2026-12-05 Sector`. **Una carpeta por día y sector** (no por equipo, para no perder tiempo en campo). Los sectores se escriben y la app recuerda los últimos (más adelante quizá una lista fija).
+- En la cámara hay botones de **equipo** (Domo, PMV, SOS…, `EQUIPOS` en `js/config.js`): si se escoge uno, las fotos se llaman `PMV_foto_HHMMSS_mmm.jpg`. Es opcional.
+- Avance por equipos (cuántos llevo de cuántos): **pendiente**, el usuario no lo pidió por ahora.
+
 ### Cómo se usa (v2, organizada por carpetas)
-- **Carpetas** (pestaña principal): lista de carpetas con buscador. Botón naranja **Nueva carpeta** → nombre (ej. "SOS 1 túnel principal") → se crea `AAAA-MM-DD Nombre` y se abre.
+- **Carpetas** (pestaña principal): arriba los **periodos** (el del mes actual escogido), una tarjeta con el periodo (en PC: descargar periodo completo en ZIP con subcarpetas) y la lista de carpetas del periodo. El buscador busca en todos los periodos. Las carpetas sueltas de antes quedan en "Sin periodo". Botón naranja **Nueva carpeta** → periodo + sector → se crea `Periodo/AAAA-MM-DD Sector` y se abre.
 - **Dentro de una carpeta:** grilla de fotos (miniaturas de Drive) y abajo **Galería** y **Cámara**. Lo que se escoge o se toma **se sube solo** a esa carpeta (cola automática con reintentos). En PC además **Descargar todo** (ZIP). Botón ✔ arriba = modo selección para descargar algunas. Tocar una foto abre el visor (alta calidad + descargar).
 - **Cámara dentro de la app** (getUserMedia + ImageCapture a resolución completa, linterna si hay): cada foto se sube sola a la carpeta abierta. Esas fotos **no** quedan en la galería del teléfono.
 - **Compartir desde WhatsApp / Galería del teléfono** (con la app instalada): *Compartir → Fotos Mtto* → la app pregunta "¿Dónde guardo N fotos?" (carpeta existente o nueva) y las sube.
 - **Ajustes:** cambiar PIN, PIN de compañeros, cerrar sesión.
-- **Compañeros** (PIN de compañeros): solo ven una pantalla "Subir fotos" (nombre del grupo + Galería/Cámara). No ven carpetas ni descargan.
+- **Compañeros** (PIN de compañeros): solo ven una pantalla "Subir fotos" (sector + Galería/Cámara), que sube al periodo del mes actual. No ven carpetas ni descargan.
 
 ## Arquitectura
 - **Frontend:** HTML + CSS + JavaScript (módulos ES), sin frameworks ni compilación. Se publica en GitHub Pages: `https://jfmj22.github.io/fotos-mantenimiento/`
@@ -28,7 +36,8 @@ App web (PWA) de Jhon Faver Mendoza Javela para reemplazar WhatsApp al pasar las
 | `css/estilos.css` | Diseño (variables de color, barras, tarjetas, grilla, hojas, cámara). Celular primero; ≥700 px ajusta para PC |
 | `js/config.js` | `SCRIPT_URL`, subidas simultáneas (2), reintentos (3) |
 | `js/app.js` | Arranque, PIN/rol, rutas por hash (`#carpetas`, `#carpeta/ID`, `#ajustes`), fotos compartidas, recarga al haber versión nueva |
-| `js/carpetas.js` | Lista, buscador, crear carpeta (`crearCarpeta`), recientes, `elegirCarpeta()` |
+| `js/carpetas.js` | Periodos, lista, buscador, crear carpeta (`crearCarpeta`), recientes, descargar periodo, `elegirCarpeta()` |
+| `js/periodos.js` | Ciclo Alturas/Suelo 1/Suelo 2: periodo actual, nombres, equipos por tipo |
 | `js/carpeta.js` | Vista de una carpeta: grilla, miniaturas por lotes, galería/cámara, selección, ZIP, visor |
 | `js/cola.js` | Cola de subida automática (por carpeta), reintentos, wake lock, aviso al cerrar con pendientes |
 | `js/camara.js` | Cámara en pantalla completa: disparador, linterna, última foto |
@@ -44,7 +53,7 @@ App web (PWA) de Jhon Faver Mendoza Javela para reemplazar WhatsApp al pasar las
 | `docs/instalacion.md` | Guía de instalación |
 
 ## Acciones del script
-`ping` (devuelve rol), `subir` (devuelve id) (no duplica: si existe el mismo nombre y tamaño, la omite), `carpetas`, `crearCarpeta`, `archivos`, `miniatura`, `miniaturas` (lote de hasta 30 ids), `descargar`, `cambiarPin`, `pinCompaneros` (vacío = desactivar).
+`ping` (devuelve rol), `subir` (devuelve id) (no duplica: si existe el mismo nombre y tamaño, la omite), `carpetas` (devuelve `periodos` y `carpetas` con `periodo`), `crearCarpeta` (acepta ruta `Periodo/Carpeta`), `archivos`, `miniatura`, `miniaturas` (lote de hasta 30 ids), `descargar`, `cambiarPin`, `pinCompaneros` (vacío = desactivar).
 
 ## Decisiones
 - Almacenamiento: Google Drive (descartados Cloudflare R2 y Supabase).
@@ -55,7 +64,7 @@ App web (PWA) de Jhon Faver Mendoza Javela para reemplazar WhatsApp al pasar las
 - ZIP con compresión STORE (las fotos ya vienen comprimidas, es más rápido).
 
 ## Límites conocidos
-- **Al cambiar `Codigo.gs` hay que pegarlo de nuevo en script.google.com e implementar Nueva versión** (la v2 necesita `crearCarpeta` y `miniaturas`).
+- **Al cambiar `Codigo.gs` hay que pegarlo de nuevo en script.google.com e implementar Nueva versión** (la v2 necesita `crearCarpeta` y `miniaturas`; los periodos necesitan las rutas anidadas del script v3).
 - Hubo un caso de archivos mezclados (HTML nuevo con JS viejo) por la caché HTTP de GitHub Pages (10 min): por eso el SW pide todo con `cache: 'no-cache'` y la app se recarga sola cuando se activa un SW nuevo (salvo si hay subidas pendientes).
 - Si Chrome tiene "Sitio de escritorio" activado, la app se ve diminuta; `app.js` lo detecta y muestra un aviso para desactivarlo.
 - Apps Script acepta unos 50 MB por petición: sirve para fotos, no para videos largos.
@@ -68,6 +77,7 @@ App web (PWA) de Jhon Faver Mendoza Javela para reemplazar WhatsApp al pasar las
 - [ ] Versión nativa Android con acceso por IP local.
 
 ## Historial
+- 2026-12-05 — **Periodos** Alturas / Suelo 1 / Suelo 2 (carpetas `Periodo/Día Sector`), botones de equipo en la cámara, descargar periodo completo. Script v3: rutas anidadas (`carpetaRuta_`), `rutaDe_`, `dentroDeRaiz_` hasta 4 niveles.
 - 2026-12-05 — **v2: rediseño por carpetas** (pestaña Carpetas, vista de carpeta con subida automática, íconos SVG, diseño más profesional), crearCarpeta y miniaturas por lote en el script, arreglo de caché.
 - 2026-12-05 — Arreglo: las subidas fallaban en Google por el preflight de XHR; ahora usan fetch. Cámara dentro de la app con subida automática. Se quitó "Otra app".
 - 2026-12-05 — Diseño tipo app en celular (menú abajo, todo más grande) y aviso de "Sitio de escritorio".

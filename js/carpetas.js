@@ -1,65 +1,125 @@
-// Pestaña "Carpetas": lista, buscador, crear carpeta y elegir carpeta
-// para fotos compartidas.
+// Pestaña "Carpetas": periodos (Alturas / Suelo 1 / Suelo 2), carpetas de
+// trabajo de cada periodo, crear carpeta y elegir carpeta para fotos
+// compartidas. El "nombre" de una carpeta es su ruta "Periodo/Carpeta".
 import { llamar } from './api.js';
 import { icono } from './iconos.js';
 import { $, escapar, fechaHoy, partirNombre, abrirModal, cerrarModal, aviso } from './util.js';
+import { periodoActual, periodoSiguiente, infoPeriodo } from './periodos.js';
+import { descargarFotos } from './descargar.js';
 
-let carpetas = null;   // [{ id, nombre, fecha }]
+let datos = null;              // { periodos: [{id,nombre}], carpetas: [{id,nombre,periodo,fecha}] }
+let periodoSel = periodoActual();
 const CLAVE_RECIENTES = 'fm_recientes';
+const OTRAS = '';              // carpetas sueltas, de antes de los periodos
 
 /* ---------- Datos ---------- */
 
 export async function obtenerCarpetas(forzar = false) {
-  if (!carpetas || forzar) carpetas = (await llamar('carpetas')).carpetas;
-  return carpetas;
+  if (!datos || forzar) datos = await llamar('carpetas');
+  return datos.carpetas;
 }
 
 export function buscarCarpeta(id) {
-  return carpetas?.find((c) => c.id === id) || null;
+  return datos?.carpetas.find((c) => c.id === id) || null;
 }
 
-export function olvidarCarpetas() { carpetas = null; }
+export function olvidarCarpetas() { datos = null; }
 
-async function crear(nombreCorto) {
-  const nombre = `${fechaHoy()} ${nombreCorto.trim()}`;
-  const c = await llamar('crearCarpeta', { nombre });
-  guardarReciente(nombreCorto.trim());
-  if (carpetas && !carpetas.some((x) => x.id === c.id)) carpetas.unshift(c);
+async function crear(sector, periodo) {
+  const ruta = `${periodo}/${fechaHoy()} ${sector.trim()}`;
+  const c = await llamar('crearCarpeta', { nombre: ruta });
+  guardarReciente(sector.trim());
+  if (datos && !datos.carpetas.some((x) => x.id === c.id)) {
+    datos.carpetas.unshift({ ...c, periodo });
+    if (!datos.periodos.some((p) => p.nombre === periodo)) datos.periodos.unshift({ id: '', nombre: periodo });
+  }
   return c;
+}
+
+/* ---------- Periodos ---------- */
+
+function listaPeriodos() {
+  const nombres = new Set([periodoActual(), ...(datos?.periodos || []).map((p) => p.nombre)]);
+  const lista = [...nombres].sort((a, b) => b.localeCompare(a));
+  if (datos?.carpetas.some((c) => c.periodo === OTRAS)) lista.push(OTRAS);
+  return lista;
+}
+
+function pintarPeriodos() {
+  $('#periodos').innerHTML = listaPeriodos().map((p) => {
+    const i = infoPeriodo(p);
+    const corto = p === OTRAS ? 'Otras' : `${i.mes.slice(0, 3)} ${i.mes.split(' ')[1]}`;
+    return `<button class="periodo-chip ${p === periodoSel ? 'activo' : ''}" data-p="${escapar(p)}">
+      <small>${escapar(corto)}</small><b>${escapar(p === OTRAS ? 'Sin periodo' : i.tipo)}</b></button>`;
+  }).join('');
+  const i = infoPeriodo(periodoSel);
+  const n = datos ? datos.carpetas.filter((c) => c.periodo === periodoSel).length : 0;
+  $('#periodo-info').innerHTML = `
+    <div class="periodo-texto">
+      <span class="periodo-etiqueta ${i.tipo.startsWith('Alturas') ? 'alturas' : 'suelo'}">${escapar(i.tipo || 'Otras')}</span>
+      <b>${escapar(i.mes)}</b>
+      <small>${escapar(i.detalle)}${datos ? ` · ${n} ${n === 1 ? 'carpeta' : 'carpetas'}` : ''}</small>
+    </div>
+    ${n ? `<button id="btn-zip-periodo" class="btn-icono solo-pc" title="Descargar periodo completo">${icono('descargar')}</button>` : ''}`;
 }
 
 /* ---------- Lista ---------- */
 
-function filaCarpeta(c) {
+function filaCarpeta(c, conPeriodo = false) {
   const { titulo, fecha } = partirNombre(c.nombre);
+  const sub = conPeriodo && c.periodo ? `${fecha} · ${infoPeriodo(c.periodo).tipo}` : (fecha || c.nombre);
   return `<li><button class="fila-carpeta" data-id="${c.id}">
       <span class="fila-ico">${icono('carpeta')}</span>
-      <span class="fila-texto"><b>${escapar(titulo)}</b><small>${escapar(fecha || c.nombre)}</small></span>
+      <span class="fila-texto"><b>${escapar(titulo)}</b><small>${escapar(sub)}</small></span>
       ${icono('flecha', 'fila-flecha')}
     </button></li>`;
 }
 
 function pintarLista() {
   const cont = $('#lista-carpetas');
-  if (!carpetas) return;
+  pintarPeriodos();
+  if (!datos) return;
   const f = $('#buscar').value.trim().toLowerCase();
-  const lista = carpetas.filter((c) => c.nombre.toLowerCase().includes(f));
+  // Con búsqueda se busca en todos los periodos; sin búsqueda, solo en el escogido.
+  const lista = f
+    ? datos.carpetas.filter((c) => c.nombre.toLowerCase().includes(f))
+    : datos.carpetas.filter((c) => c.periodo === periodoSel);
   if (!lista.length) {
-    cont.innerHTML = `<li class="vacio">${icono('carpeta')}<p>${f ? 'No hay carpetas con ese nombre' : '<b>Aún no hay carpetas</b><br>Toca <b>Nueva carpeta</b> para crear la primera.'}</p></li>`;
+    cont.innerHTML = `<li class="vacio">${icono('carpeta')}<p>${f
+      ? 'No hay carpetas con ese nombre'
+      : '<b>Sin carpetas en este periodo</b><br>Toca <b>Nueva carpeta</b> al llegar al sector.'}</p></li>`;
     return;
   }
-  cont.innerHTML = lista.map(filaCarpeta).join('');
+  cont.innerHTML = lista.map((c) => filaCarpeta(c, !!f)).join('');
 }
 
 export async function mostrarCarpetas(forzar = false) {
   const cont = $('#lista-carpetas');
-  if (!carpetas || forzar) cont.innerHTML = '<li class="cargando"><span class="giro"></span> Cargando carpetas…</li>';
+  if (!datos || forzar) {
+    pintarPeriodos();
+    cont.innerHTML = '<li class="cargando"><span class="giro"></span> Cargando carpetas…</li>';
+  }
   try {
     await obtenerCarpetas(forzar);
     pintarLista();
   } catch (err) {
     cont.innerHTML = `<li class="vacio error">${icono('alerta')}<p>${escapar(err.message)}</p></li>`;
   }
+}
+
+async function descargarPeriodo() {
+  const carpetas = datos.carpetas.filter((c) => c.periodo === periodoSel);
+  try {
+    aviso('Buscando fotos del periodo…', 60000);
+    const archivos = [];
+    for (const c of carpetas) {
+      const r = await llamar('archivos', { carpetaId: c.id });
+      r.archivos.forEach((a) => archivos.push({ ...a, carpeta: c.nombre.split('/').pop() }));
+    }
+    if (!archivos.length) return aviso('El periodo no tiene fotos');
+    const r = await descargarFotos(periodoSel || 'Otras carpetas', archivos, (t) => t && aviso(t, 60000), { siempreZip: true });
+    aviso(r?.fallidas?.length ? `ZIP listo, faltaron ${r.fallidas.length} fotos` : '✅ Periodo descargado', 4000);
+  } catch (err) { aviso(err.message, 5000); }
 }
 
 /* ---------- Nueva carpeta ---------- */
@@ -69,17 +129,30 @@ function recientes() {
 }
 
 function guardarReciente(n) {
-  const lista = [n, ...recientes().filter((x) => x.toLowerCase() !== n.toLowerCase())].slice(0, 8);
+  const lista = [n, ...recientes().filter((x) => x.toLowerCase() !== n.toLowerCase())].slice(0, 10);
   try { localStorage.setItem(CLAVE_RECIENTES, JSON.stringify(lista)); } catch { }
 }
 
 let alCrear = null;
+let periodoNueva = periodoActual();
+
+function pintarPeriodoNueva() {
+  const opciones = [...new Set([periodoActual(), periodoSiguiente(), ...listaPeriodos().filter(Boolean)])];
+  $('#periodo-nueva').innerHTML = opciones.map((p) => {
+    const i = infoPeriodo(p);
+    return `<button type="button" class="periodo-chip ${p === periodoNueva ? 'activo' : ''}" data-p="${escapar(p)}">
+      <small>${escapar(i.mes)}</small><b>${escapar(i.tipo)}</b></button>`;
+  }).join('');
+  const v = $('#nombre-nueva').value.trim();
+  $('#vista-previa-nueva').textContent = v ? `${fechaHoy()} ${v}` : '—';
+}
 
 export function pedirNuevaCarpeta(callback) {
   alCrear = callback;
+  periodoNueva = periodoSel || periodoActual();
   $('#nombre-nueva').value = '';
-  $('#vista-previa-nueva').textContent = '—';
   $('#recientes').innerHTML = recientes().map((n) => `<button type="button" class="chip">${escapar(n)}</button>`).join('');
+  pintarPeriodoNueva();
   abrirModal('#modal-nueva');
   setTimeout(() => $('#nombre-nueva').focus(), 150);
 }
@@ -104,7 +177,9 @@ export function elegirCarpeta(titulo) {
     };
     try {
       const cs = await obtenerCarpetas();
-      lista.innerHTML = cs.slice(0, 30).map(filaCarpeta).join('') || '<li class="ayuda">Aún no hay carpetas.</li>';
+      // Primero las del periodo actual, luego las demás.
+      const orden = [...cs.filter((c) => c.periodo === periodoActual()), ...cs.filter((c) => c.periodo !== periodoActual())];
+      lista.innerHTML = orden.slice(0, 40).map((c) => filaCarpeta(c, true)).join('') || '<li class="ayuda">Aún no hay carpetas.</li>';
     } catch (err) {
       lista.innerHTML = `<li class="vacio error">${escapar(err.message)}</li>`;
     }
@@ -116,20 +191,31 @@ export function elegirCarpeta(titulo) {
 export function iniciarCarpetas(abrir) {
   $('#buscar').addEventListener('input', pintarLista);
   $('#btn-recargar').addEventListener('click', () => mostrarCarpetas(true));
+  $('#periodos').addEventListener('click', (e) => {
+    const b = e.target.closest('.periodo-chip');
+    if (!b) return;
+    periodoSel = b.dataset.p;
+    $('#buscar').value = '';
+    pintarLista();
+  });
+  $('#periodo-info').addEventListener('click', (e) => {
+    if (e.target.closest('#btn-zip-periodo')) descargarPeriodo();
+  });
   $('#lista-carpetas').addEventListener('click', (e) => {
     const b = e.target.closest('.fila-carpeta');
     if (b) abrir(b.dataset.id);
   });
   $('#btn-nueva').addEventListener('click', () => pedirNuevaCarpeta((c) => abrir(c.id)));
 
-  $('#nombre-nueva').addEventListener('input', (e) => {
-    const v = e.target.value.trim();
-    $('#vista-previa-nueva').textContent = v ? `${fechaHoy()} ${v}` : '—';
+  $('#periodo-nueva').addEventListener('click', (e) => {
+    const b = e.target.closest('.periodo-chip');
+    if (b) { periodoNueva = b.dataset.p; pintarPeriodoNueva(); }
   });
+  $('#nombre-nueva').addEventListener('input', pintarPeriodoNueva);
   $('#recientes').addEventListener('click', (e) => {
     if (!e.target.classList.contains('chip')) return;
     $('#nombre-nueva').value = e.target.textContent;
-    $('#nombre-nueva').dispatchEvent(new Event('input'));
+    pintarPeriodoNueva();
   });
   $('#modal-nueva').addEventListener('click', (e) => {
     if (e.target.closest('[data-cerrar]') || e.target.id === 'modal-nueva') cerrarModal('#modal-nueva');
@@ -138,14 +224,15 @@ export function iniciarCarpetas(abrir) {
     e.preventDefault();
     const v = $('#nombre-nueva').value.trim();
     if (!v) return;
-    const boton = e.submitter;
+    const boton = e.submitter || $('#form-nueva button[type=submit]');
     boton.disabled = true;
     boton.textContent = 'Creando…';
     try {
-      const c = await crear(v);
+      const c = await crear(v, periodoNueva);
+      periodoSel = periodoNueva;
       cerrarModal('#modal-nueva');
       pintarLista();
-      alCrear?.(c);
+      alCrear?.({ ...c, periodo: periodoNueva });
     } catch (err) {
       aviso(err.message, 5000);
     } finally {

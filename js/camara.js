@@ -7,14 +7,23 @@ let capturador = null;     // ImageCapture (fotos a resolución completa)
 let linterna = false;
 let alCapturar = null;
 let ocupado = false;
+let equipo = '';           // botón de equipo escogido (va al inicio del nombre)
 
 export function camaraDisponible() {
   return !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
 }
 
-export async function abrirCamara(carpeta, callback) {
+function pintarEquipos(equipos) {
+  if (equipo && !equipos.includes(equipo)) equipo = '';
+  $('#cam-equipos').innerHTML = equipos.length
+    ? ['', ...equipos].map((e) => `<button class="cam-chip ${e === equipo ? 'activo' : ''}" data-e="${e}">${e || 'Sin equipo'}</button>`).join('')
+    : '';
+}
+
+export async function abrirCamara(carpeta, callback, equipos = []) {
   alCapturar = callback;
   $('#cam-carpeta').textContent = carpeta;
+  pintarEquipos(equipos);
   $('#cam-ultima').removeAttribute('src');
   $('#camara').classList.remove('oculto');
   document.body.classList.add('con-camara');
@@ -86,7 +95,8 @@ async function disparar() {
     if (!blob) throw new Error('vacía');
     const d = new Date();
     const p = (n, k = 2) => String(n).padStart(k, '0');
-    const nombre = `foto_${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}_${p(d.getMilliseconds(), 3)}.jpg`;
+    const prefijo = equipo ? `${equipo.replace(/\s+/g, '-')}_` : '';
+    const nombre = `${prefijo}foto_${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}_${p(d.getMilliseconds(), 3)}.jpg`;
     const archivo = new File([blob], nombre, { type: blob.type || 'image/jpeg' });
     const url = URL.createObjectURL(blob);
     const img = $('#cam-ultima');
@@ -108,6 +118,12 @@ export function iniciarCamara() {
   $('#cam-disparar').addEventListener('click', disparar);
   $('#cam-cerrar').addEventListener('click', cerrarCamara);
   $('#cam-linterna').addEventListener('click', cambiarLinterna);
+  $('#cam-equipos').addEventListener('click', (e) => {
+    const b = e.target.closest('.cam-chip');
+    if (!b) return;
+    equipo = b.dataset.e;
+    document.querySelectorAll('.cam-chip').forEach((x) => x.classList.toggle('activo', x === b));
+  });
   // Si el celular se bloquea o cambia de app, se libera la cámara.
   document.addEventListener('visibilitychange', () => { if (document.hidden && flujo) cerrarCamara(); });
 }
