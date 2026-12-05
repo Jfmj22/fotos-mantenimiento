@@ -53,7 +53,7 @@ App web (PWA) de Jhon Faver Mendoza Javela para reemplazar WhatsApp al pasar las
 - Si se cambia el script hay que hacer *Administrar implementaciones → Nueva versión* (así no cambia la URL).
 
 ## Pendiente / ideas
-- [ ] Poner la `SCRIPT_URL` real en `js/config.js`.
+- [x] `SCRIPT_URL` real puesta en `js/config.js` (2026-12-05).
 - [ ] Extras: nota/OT por carpeta, renombrar o borrar carpetas desde la app, ver el espacio de Drive.
 - [ ] Versión nativa Android con acceso por IP local.
 
