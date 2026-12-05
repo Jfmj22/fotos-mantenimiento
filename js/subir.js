@@ -74,7 +74,8 @@ function actualizarCarpeta() {
 
 function agregar(archivos, deCamara) {
   for (const archivo of archivos) {
-    if (!archivo.type.startsWith('image/')) continue;
+    const esFoto = archivo.type ? archivo.type.startsWith('image/') : /\.(jpe?g|png|heic|heif|webp)$/i.test(archivo.name);
+    if (!esFoto) continue;
     let nombre = archivo.name || 'foto.jpg';
     // La cámara suele llamar todas las fotos "image.jpg": se renombran.
     if (deCamara || /^image\.\w+$/i.test(nombre)) {
@@ -231,6 +232,13 @@ export function iniciarSubir() {
 
   $('#in-galeria').addEventListener('change', (e) => { agregar(e.target.files, false); e.target.value = ''; });
   $('#in-camara').addEventListener('change', (e) => { agregar(e.target.files, true); e.target.value = ''; });
+  $('#in-otra').addEventListener('change', (e) => {
+    const n = e.target.files.length;
+    const antes = cola.length;
+    agregar(e.target.files, false);
+    if (n && cola.length - antes < n) aviso('Se omitieron archivos que no son fotos o que ya estaban');
+    e.target.value = '';
+  });
 
   $('#cola').addEventListener('click', (e) => {
     if (!e.target.classList.contains('quitar')) return;

@@ -62,7 +62,13 @@
           <label class="btn">📸 Cámara
             <input id="in-camara" type="file" accept="image/*" capture="environment" hidden>
           </label>
+          <!-- Sin "accept": Android muestra el selector completo, donde se puede
+               escoger la app Galería del teléfono (fotos agrupadas por día). -->
+          <label class="btn">📂 Otra app
+            <input id="in-otra" type="file" multiple hidden>
+          </label>
         </div>
+        <p class="ayuda">💡 Para muchas fotos: abre la Galería del teléfono, marca las fotos y toca <b>Compartir → Fotos Mtto</b>.</p>
         <p id="resumen-cola" class="ayuda">No hay fotos seleccionadas.</p>
         <ul id="cola" class="cola"></ul>
         <div class="fila">
