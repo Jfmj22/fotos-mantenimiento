@@ -8,6 +8,7 @@ import { SCRIPT_URL, SUBIDAS_SIMULTANEAS, REINTENTOS } from './config.js';
 import { enParalelo } from './util.js';
 import { obtenerPin } from './pin.js';
 import { guardarPendiente, borrarPendiente, leerPendientes, guardarAjustesSubida } from './db.js';
+import { comprimir, calidadGuardada } from './compresion.js';
 
 // item: { id, clave, archivo, nombre, carpeta, estado, error, url, mini, fileId }
 //   url = foto completa (visor), mini = miniatura liviana (grilla)
@@ -73,7 +74,10 @@ function nuevoItem(datos) {
 /* ---------- Agregar ---------- */
 
 // Agrega fotos a la cola de una carpeta y empieza a subir. Devuelve cuántas agregó.
-export function agregarFotos(archivos, carpeta, { deCamara = false } = {}) {
+// original: true = subir sin comprimir (botón HD de la cámara). Si no se
+// indica, se usa lo escogido en Ajustes (por defecto, comprimidas).
+export function agregarFotos(archivos, carpeta, { deCamara = false, original } = {}) {
+  const sinComprimir = original ?? (calidadGuardada() === 'original');
   const nuevos = [];
   for (const archivo of archivos) {
     if (!esFoto(archivo)) continue;
@@ -90,12 +94,37 @@ export function agregarFotos(archivos, carpeta, { deCamara = false } = {}) {
   }
   if (!nuevos.length) return 0;
   avisar();
-  // Se guardan en el celular y luego se avisa al trabajador de fondo.
-  Promise.all(nuevos.map((c) => guardarPendiente({
-    clave: c.clave, carpeta: c.carpeta, nombre: c.nombre, tipo: c.archivo.type, archivo: c.archivo,
-    estado: 'espera', pin: obtenerPin(), url: SCRIPT_URL, creado: Date.now(),
-  }))).then(pedirSubida);
+  nuevos.forEach((c) => { c.sinComprimir = sinComprimir; colaPreparar.push(c); });
+  preparar();
   return nuevos.length;
+}
+
+// Una por una: comprime (si toca), guarda en el celular y avisa al
+// trabajador de fondo. Así no se llena la memoria con 100 fotos a la vez.
+const colaPreparar = [];
+let preparando = false;
+async function preparar() {
+  if (preparando) return;
+  preparando = true;
+  while (colaPreparar.length) {
+    const c = colaPreparar.shift();
+    if (!c.sinComprimir) {
+      const comprimido = await comprimir(c.archivo);
+      if (comprimido !== c.archivo) {
+        URL.revokeObjectURL(c.url);
+        c.archivo = comprimido;
+        c.url = URL.createObjectURL(comprimido);
+        c.nombre = c.nombre.replace(/\.\w+$/, '') + '.jpg';
+      }
+    }
+    await guardarPendiente({
+      clave: c.clave, carpeta: c.carpeta, nombre: c.nombre, tipo: c.archivo.type, archivo: c.archivo,
+      estado: 'espera', pin: obtenerPin(), url: SCRIPT_URL, creado: Date.now(),
+    });
+    c.listo = true;
+    pedirSubida();
+  }
+  preparando = false;
 }
 
 export function itemsDe(carpeta) { return items.filter((c) => c.carpeta === carpeta); }
@@ -195,7 +224,7 @@ async function procesarAqui() {
   if (activo) return;
   activo = true;
   let pendientes;
-  while ((pendientes = items.filter((c) => c.estado === 'espera')).length) {
+  while ((pendientes = items.filter((c) => c.estado === 'espera' && c.listo)).length) {
     await enParalelo(pendientes, SUBIDAS_SIMULTANEAS, subirUna);
   }
   activo = false;
@@ -212,7 +241,7 @@ export async function restaurarPendientes() {
   for (const g of guardadas) {
     if (items.some((c) => c.clave === g.clave)) continue;
     const archivo = g.archivo instanceof File ? g.archivo : new File([g.archivo], g.nombre, { type: g.tipo || 'image/jpeg' });
-    nuevoItem({ clave: g.clave, archivo, nombre: g.nombre, carpeta: g.carpeta, estado: g.estado === 'error' ? 'error' : 'espera', error: g.error || '' });
+    nuevoItem({ clave: g.clave, archivo, nombre: g.nombre, carpeta: g.carpeta, estado: g.estado === 'error' ? 'error' : 'espera', error: g.error || '', listo: true });
     n++;
   }
   if (n) { avisar(); pedirSubida(); }

@@ -320,7 +320,7 @@ export function iniciarCarpeta() {
   $('#btn-camara').addEventListener('click', async () => {
     if (!camaraDisponible()) return $('#in-camara').click();
     try {
-      await abrirCamara(partirNombre(actual.nombre).titulo, (f) => agregarFotos([f], actual.nombre), equiposDe(actual.nombre.split('/')[0]));
+      await abrirCamara(partirNombre(actual.nombre).titulo, (f, o) => agregarFotos([f], actual.nombre, { original: o?.hd }), equiposDe(actual.nombre.split('/')[0]));
       alCambiarCola();
     } catch (err) {
       aviso(err.message + '. Se abrirá la cámara del teléfono.', 4000);

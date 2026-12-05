@@ -8,7 +8,8 @@ let ajustesFoto = null;    // tamaño máximo de foto que permite el celular
 let linterna = false;
 let alCapturar = null;
 let ocupado = false;
-let equipo = '';           // botón de equipo escogido (va al inicio del nombre)
+let equipo = '';
+let hd = false;             // botón HD: la siguiente foto se guarda sin comprimir           // botón de equipo escogido (va al inicio del nombre)
 
 export function camaraDisponible() {
   return !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
@@ -25,6 +26,8 @@ export async function abrirCamara(carpeta, callback, equipos = []) {
   alCapturar = callback;
   $('#cam-carpeta').textContent = carpeta;
   pintarEquipos(equipos);
+  hd = false;                 // cada vez que se abre, vuelve a comprimidas
+  $('#cam-hd').classList.remove('activo');
   $('#cam-ultima').removeAttribute('src');
   $('#camara').classList.remove('oculto');
   document.body.classList.add('con-camara');
@@ -123,7 +126,7 @@ async function disparar() {
     const img = $('#cam-ultima');
     if (img.src) URL.revokeObjectURL(img.src);
     img.src = url;
-    alCapturar?.(archivo);
+    alCapturar?.(archivo, { hd });
   } catch {
     $('#cam-contador').textContent = 'No se tomó la foto, intenta de nuevo';
   } finally {
@@ -139,6 +142,11 @@ export function iniciarCamara() {
   $('#cam-disparar').addEventListener('click', disparar);
   $('#cam-cerrar').addEventListener('click', cerrarCamara);
   $('#cam-linterna').addEventListener('click', cambiarLinterna);
+  $('#cam-hd').addEventListener('click', () => {
+    hd = !hd;
+    $('#cam-hd').classList.toggle('activo', hd);
+    $('#cam-contador').textContent = hd ? 'HD: calidad original' : 'Fotos comprimidas';
+  });
   $('#cam-equipos').addEventListener('click', (e) => {
     const b = e.target.closest('.cam-chip');
     if (!b) return;

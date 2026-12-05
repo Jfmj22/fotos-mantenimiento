@@ -69,7 +69,7 @@ export function iniciarCompanero() {
     if (!c) { aviso('Primero escribe el nombre del grupo'); return $('#grupo-comp').focus(); }
     if (!camaraDisponible()) return aviso('Este navegador no permite usar la cámara');
     try {
-      await abrirCamara($('#grupo-comp').value.trim(), (f) => agregarFotos([f], c), equiposDe(periodoActual()));
+      await abrirCamara($('#grupo-comp').value.trim(), (f, o) => agregarFotos([f], c, { original: o?.hd }), equiposDe(periodoActual()));
     } catch (err) { aviso(err.message, 4000); }
   });
   $('#estado-comp').addEventListener('click', (e) => {

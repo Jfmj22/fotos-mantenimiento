@@ -4,6 +4,7 @@ import { llamar } from './api.js';
 import { $, escapar } from './util.js';
 import { icono } from './iconos.js';
 import { usarEquipos, equiposActuales } from './periodos.js';
+import { calidadGuardada, guardarCalidad } from './compresion.js';
 
 let borrador = null;   // { Alturas: [...], Suelo: [...] }
 
@@ -32,6 +33,7 @@ function pintar() {
 }
 
 export function mostrarAjustes() {
+  document.querySelectorAll('#opciones-calidad input').forEach((i) => { i.checked = i.value === calidadGuardada(); });
   borrador = equiposActuales();
   $('#equipos-msg').textContent = '';
   pintar();
@@ -48,6 +50,9 @@ function agregar(grupo) {
 }
 
 export function iniciarAjustes() {
+  $('#opciones-calidad').addEventListener('change', (e) => {
+    if (e.target.name === 'calidad') guardarCalidad(e.target.value);
+  });
   const editor = $('#editor-equipos');
   editor.addEventListener('click', (e) => {
     const grupo = e.target.closest('.grupo-equipos');

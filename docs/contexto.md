@@ -47,6 +47,7 @@ App web (PWA) de Jhon Faver Mendoza Javela para reemplazar WhatsApp al pasar las
 | `js/companero.js` | Pantalla de compañeros (solo subir) |
 | `js/compartidos.js` | Lee/borra las fotos que dejó el service worker al compartir |
 | `js/miniaturas.js` | Miniaturas guardadas en el celular (Cache Storage `fm-miniaturas`, por id de Drive): la 2ª vez salen al instante. El SW no borra esa caché al actualizar |
+| `js/compresion.js` | Comprime en el celular antes de subir (lado mayor 2560 px, JPEG 85 %; ~4 MB → ~1 MB). Preferencia por equipo en `localStorage` `fm_calidad` (por defecto comprimida). Pierde datos EXIF |
 | `js/db.js` | IndexedDB: guarda las fotos pendientes de subir para retomarlas si la app se cierra |
 | `js/descargar.js` | Bajar una foto o varias en ZIP (JSZip por CDN) |
 | `js/api.js` | `llamar()`, `llamarConProgreso()` (fetch; **no usar XHR con upload.onprogress**: provoca un preflight OPTIONS que Apps Script no responde y la subida falla), base64 |
@@ -82,10 +83,12 @@ App web (PWA) de Jhon Faver Mendoza Javela para reemplazar WhatsApp al pasar las
 - [x] `SCRIPT_URL` real puesta en `js/config.js` (2026-12-05).
 - [ ] Extras: nota/OT por carpeta, renombrar o borrar carpetas desde la app, ver el espacio de Drive.
 - [ ] **Automatizar el script con clasp + GitHub Actions** (acordado para cuando el usuario esté en el PC): activar la API de Apps Script, `npx @google/clasp login`, guardar la llave como secreto del repo, y pasar el ID del script y el ID de la implementación. Mientras tanto el script se actualiza a mano.
+- [ ] **Archivo automático** en el PC de **Cajamarca**: fotos con más de 10 días se bajan a una carpeta (misma estructura) y se borran de Drive (rclone programado en Windows). Configurar cuando el usuario esté en ese PC.
 - [ ] Avance por equipos (cuando el usuario pase la lista de equipos y sectores).
 - [ ] Versión nativa Android con acceso por IP local.
 
 ## Historial
+- 2026-12-05 — **Fotos comprimidas por defecto** (Ajustes → Calidad: Comprimidas/Originales) y **botón HD** en la cámara (fotos siguientes en calidad original; se apaga al cerrar la cámara). La compresión se hace una por una antes de guardar en IndexedDB. Se decidió seguir con Google Drive (no Cloudflare R2 por ahora: R2 exige tarjeta). Pendiente: archivo automático >10 días al PC de Cajamarca con rclone.
 - 2026-12-05 — **Editar carpeta** (✏️ en la carpeta: fecha del mantenimiento y sector; si cambia el mes pasa a ese periodo; sirve para pasar carpetas de compañeros a su periodo; no deja editar con fotos subiendo). **Orden cronológico** de carpetas por la fecha del nombre, de la más antigua a la más reciente. Script v7.
 - 2026-12-05 — Arreglo: nombres de carpeta largos ensanchaban la página (grid sin `minmax(0,1fr)`); ahora bajan a 2 líneas con … y la página nunca es más ancha que la pantalla.
 - 2026-12-05 — **Arreglo urgente del script**: al cambiar `miniaturas_` se borraron por error `moverArchivos_`, `eliminarArchivos_`, `leerConfig_` y `guardarConfig_` (el script fallaba en todo). Restauradas y agregada `pruebas/probar-script.js`.

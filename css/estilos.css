@@ -433,3 +433,18 @@ html, body { overflow-x: hidden; max-width: 100%; }
 @media (min-width: 700px) {
   .lista-carpetas:not(.compacta) { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
 }
+
+/* Calidad de fotos (Ajustes) */
+.opciones { display: grid; gap: 8px; margin: 6px 0 8px; }
+.opcion {
+  display: flex; align-items: center; gap: 12px; margin: 0; padding: 12px 14px; cursor: pointer;
+  border: 1.5px solid var(--borde); border-radius: 14px; font-weight: 400;
+}
+.opcion:has(input:checked) { border-color: var(--azul-700); background: var(--azul-50); }
+.opcion input { width: 20px; height: 20px; accent-color: var(--azul-700); flex: none; }
+.opcion span { display: flex; flex-direction: column; }
+.opcion small { color: var(--texto-2); font-size: .85rem; }
+
+/* Botón HD de la cámara */
+.cam-hd { font-weight: 800; font-size: .85rem; letter-spacing: .02em; }
+.cam-arriba .cam-hd + .cam-btn { margin-left: -4px; }

@@ -8,7 +8,7 @@
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icons/icono.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
-  <link rel="stylesheet" href="css/estilos.css?v=12">
+  <link rel="stylesheet" href="css/estilos.css?v=13">
 </head>
 <body>
   <p id="aviso-escritorio" class="aviso-escritorio oculto">
@@ -106,6 +106,15 @@
         <button class="btn btn-primario btn-bloque" type="submit">Cambiar PIN</button>
         <p id="ajustes-msg" class="msg"></p>
       </form>
+      <div class="tarjeta">
+        <div class="tarjeta-cab"><i data-ico="imagen"></i><h2>Calidad de las fotos</h2></div>
+        <p class="ayuda">Comprimidas (~1 MB) suben unas 4 veces más rápido y ocupan menos en Drive; se ven bien para las órdenes. En la cámara, el botón <b>HD</b> toma fotos en calidad original cuando lo necesites.</p>
+        <div id="opciones-calidad" class="opciones">
+          <label class="opcion"><input type="radio" name="calidad" value="comprimida"><span><b>Comprimidas</b><small>Recomendado · ~1 MB por foto</small></span></label>
+          <label class="opcion"><input type="radio" name="calidad" value="original"><span><b>Originales</b><small>Tal como salen de la cámara · ~4 MB</small></span></label>
+        </div>
+        <p class="ayuda">Aplica a este celular, para las fotos nuevas. Las que ya subiste no cambian.</p>
+      </div>
       <div class="tarjeta">
         <div class="tarjeta-cab"><i data-ico="camara"></i><h2>Botones de equipos</h2></div>
         <p class="ayuda">Salen en la cámara; el que escojas va al inicio del nombre de la foto. Se guardan para todos tus equipos y compañeros.</p>
@@ -227,6 +236,7 @@
     <div class="cam-arriba">
       <button id="cam-cerrar" class="cam-btn" aria-label="Cerrar"><i data-ico="cerrar"></i></button>
       <span id="cam-carpeta" class="cam-carpeta"></span>
+      <button id="cam-hd" class="cam-btn cam-hd" aria-label="HD: calidad original">HD</button>
       <button id="cam-linterna" class="cam-btn oculto" aria-label="Linterna"><i data-ico="linterna"></i></button>
     </div>
     <div id="cam-equipos" class="cam-equipos"></div>
@@ -240,6 +250,6 @@
   <div id="aviso" class="aviso oculto"></div>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" defer></script>
-  <script type="module" src="js/app.js?v=12"></script>
+  <script type="module" src="js/app.js?v=13"></script>
 </body>
 </html>
