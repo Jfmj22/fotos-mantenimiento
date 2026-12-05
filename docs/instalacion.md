@@ -50,7 +50,7 @@ Después de 1 o 2 minutos la app queda en:
 
 1. Instala la app en el celular (paso 5, *Agregar a pantalla principal*).
 2. En WhatsApp mantén presionadas las fotos → **Compartir** (ícono ↗) → **Fotos Mtto**.
-3. La app se abre con las fotos en la cola: escoge *Carpeta nueva* o *Carpeta existente* y toca **Subir fotos**.
+3. La app pregunta **¿Dónde guardo N fotos?**: escoge una carpeta o crea una nueva, y se suben solas.
 
 > Si Fotos Mtto no aparece al compartir, abre la app una vez, ciérrala y vuelve a intentar. Solo funciona con la app instalada.
 > Para que lleguen en calidad original, pide a tus compañeros que las envíen **en HD** o **como documento**.
