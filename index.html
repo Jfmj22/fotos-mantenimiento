@@ -8,7 +8,7 @@
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icons/icono.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
-  <link rel="stylesheet" href="css/estilos.css?v=11">
+  <link rel="stylesheet" href="css/estilos.css?v=12">
 </head>
 <body>
   <p id="aviso-escritorio" class="aviso-escritorio oculto">
@@ -62,6 +62,7 @@
         <h1 id="carpeta-titulo">Carpeta</h1>
         <p id="carpeta-sub"></p>
       </div>
+      <button id="btn-editar-carpeta" class="btn-icono" aria-label="Editar carpeta"><i data-ico="editar"></i></button>
       <button id="btn-seleccionar" class="btn-icono" aria-label="Seleccionar"><i data-ico="seleccionar"></i></button>
       <button id="btn-todas" class="btn-icono oculto" aria-label="Seleccionar todas"><i data-ico="todas"></i></button>
     </header>
@@ -166,7 +167,7 @@
   <div id="modal-nueva" class="modal oculto">
     <form id="form-nueva" class="hoja">
       <div class="hoja-asa"></div>
-      <h2>Nueva carpeta</h2>
+      <h2 id="titulo-nueva">Nueva carpeta</h2>
       <label for="fecha-nueva">Fecha del mantenimiento</label>
       <input id="fecha-nueva" type="date" required>
       <label>Periodo</label>
@@ -177,7 +178,7 @@
       <div id="recientes" class="chips"></div>
       <div class="hoja-botones">
         <button type="button" class="btn btn-secundario" data-cerrar>Cancelar</button>
-        <button type="submit" class="btn btn-primario">Crear carpeta</button>
+        <button id="btn-guardar-nueva" type="submit" class="btn btn-primario">Crear carpeta</button>
       </div>
     </form>
   </div>
@@ -239,6 +240,6 @@
   <div id="aviso" class="aviso oculto"></div>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" defer></script>
-  <script type="module" src="js/app.js?v=11"></script>
+  <script type="module" src="js/app.js?v=12"></script>
 </body>
 </html>

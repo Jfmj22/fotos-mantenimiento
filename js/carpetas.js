@@ -105,7 +105,18 @@ function pintarLista() {
       : '<b>Sin carpetas en este periodo</b><br>Toca <b>Nueva carpeta</b> al llegar al sector.'}</p></li>`;
     return;
   }
-  cont.innerHTML = lista.map((c) => filaCarpeta(c, !!f)).join('');
+  cont.innerHTML = ordenCronologico(lista).map((c) => filaCarpeta(c, !!f)).join('');
+}
+
+// Orden por fecha del mantenimiento (la del nombre "AAAA-MM-DD …"), de la
+// más antigua a la más reciente; las sin fecha van al final.
+function fechaDe(c) {
+  const m = /^(\d{4}-\d{2}-\d{2})/.exec(c.nombre.split('/').pop());
+  return m ? m[1] : '9999';
+}
+function ordenCronologico(lista) {
+  return [...lista].sort((a, b) => fechaDe(a).localeCompare(fechaDe(b))
+    || a.nombre.split('/').pop().localeCompare(b.nombre.split('/').pop(), 'es', { numeric: true }));
 }
 
 export async function mostrarCarpetas(forzar = false) {
@@ -150,6 +161,7 @@ function guardarReciente(n) {
 
 let alCrear = null;
 let periodoNueva = periodoActual();
+let editando = null;   // carpeta que se está editando (null = nueva)
 
 function pintarPeriodoNueva() {
   const opciones = [...new Set([...periodosDeMes(), periodoNueva])].sort((a, b) => b.localeCompare(a));
@@ -165,6 +177,9 @@ function pintarPeriodoNueva() {
 
 export function pedirNuevaCarpeta(callback) {
   alCrear = callback;
+  editando = null;
+  $('#titulo-nueva').textContent = 'Nueva carpeta';
+  $('#btn-guardar-nueva').textContent = 'Crear carpeta';
   // Fecha: hoy por defecto (se puede cambiar si el mantenimiento fue otro día).
   $('#fecha-nueva').value = fechaHoy();
   $('#fecha-nueva').max = fechaHoy();
@@ -175,6 +190,37 @@ export function pedirNuevaCarpeta(callback) {
   pintarPeriodoNueva();
   abrirModal('#modal-nueva');
   setTimeout(() => $('#nombre-nueva').focus(), 150);
+}
+
+// Editar una carpeta: cambiar fecha del mantenimiento y sector; si la fecha
+// es de otro mes, la carpeta pasa a ese periodo. Sirve también para pasar
+// una carpeta de "Subidas de compañeros" a su periodo.
+export function pedirEditarCarpeta(carpeta, callback) {
+  alCrear = callback;
+  editando = carpeta;
+  const ruta = carpeta.nombre.split('/');
+  const ultimo = ruta.pop();
+  const m = /^(\d{4}-\d{2}-\d{2})\s+(.*)$/.exec(ultimo);
+  const fecha = m ? m[1] : fechaHoy();
+  $('#titulo-nueva').textContent = 'Editar carpeta';
+  $('#btn-guardar-nueva').textContent = 'Guardar cambios';
+  $('#fecha-nueva').value = fecha;
+  $('#fecha-nueva').max = fechaHoy();
+  $('#nombre-nueva').value = m ? m[2] : ultimo;
+  const periodoActualCarpeta = ruta[0];
+  periodoNueva = periodoActualCarpeta && periodoActualCarpeta !== COMPANEROS ? periodoActualCarpeta : periodoDeFecha(fecha);
+  $('#recientes').innerHTML = '';
+  pintarPeriodoNueva();
+  abrirModal('#modal-nueva');
+}
+
+async function guardarEdicion(sector, periodo, fecha) {
+  const nombre = `${fecha || fechaHoy()} ${sector.trim()}`;
+  const r = await llamar('editarCarpeta', { carpetaId: editando.id, nombre, periodo });
+  const c = datos?.carpetas.find((x) => x.id === editando.id);
+  if (c) { c.nombre = r.nombre; c.periodo = periodo; }
+  if (datos && !datos.periodos.some((p) => p.nombre === periodo)) datos.periodos.unshift({ id: '', nombre: periodo });
+  return { ...editando, nombre: r.nombre, periodo };
 }
 
 /* ---------- Elegir carpeta (fotos compartidas) ---------- */
@@ -251,9 +297,12 @@ export function iniciarCarpetas(abrir) {
     if (!v) return;
     const boton = e.submitter || $('#form-nueva button[type=submit]');
     boton.disabled = true;
-    boton.textContent = 'Creando…';
+    const textoBoton = editando ? 'Guardar cambios' : 'Crear carpeta';
+    boton.textContent = editando ? 'Guardando…' : 'Creando…';
     try {
-      const c = await crear(v, periodoNueva, $('#fecha-nueva').value);
+      const c = editando
+        ? await guardarEdicion(v, periodoNueva, $('#fecha-nueva').value)
+        : await crear(v, periodoNueva, $('#fecha-nueva').value);
       periodoSel = periodoNueva;
       cerrarModal('#modal-nueva');
       pintarLista();
@@ -262,7 +311,7 @@ export function iniciarCarpetas(abrir) {
       aviso(err.message, 5000);
     } finally {
       boton.disabled = false;
-      boton.textContent = 'Crear carpeta';
+      boton.textContent = textoBoton;
     }
   });
 }

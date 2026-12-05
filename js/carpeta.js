@@ -7,7 +7,7 @@ import { $, escapar, aviso, partirNombre, descargarBlob, enParalelo, abrirModal,
 import { agregarFotos, itemsDe, resumen, reintentar, suscribir } from './cola.js';
 import { camaraDisponible, abrirCamara } from './camara.js';
 import { descargarFotos, bajarUna } from './descargar.js';
-import { obtenerCarpetas, buscarCarpeta, elegirCarpeta, olvidarCarpetas } from './carpetas.js';
+import { obtenerCarpetas, buscarCarpeta, elegirCarpeta, olvidarCarpetas, pedirEditarCarpeta } from './carpetas.js';
 import { equiposDe, infoPeriodo } from './periodos.js';
 
 let actual = null;          // { id, nombre }
@@ -162,7 +162,7 @@ function entrarSeleccion(idInicial) {
   seleccion = new Set(idInicial ? [idInicial] : []);
   $('#acciones-normal').classList.add('oculto');
   $('#acciones-seleccion').classList.remove('oculto');
-  ['#btn-volver', '#btn-seleccionar'].forEach((x) => $(x).classList.add('oculto'));
+  ['#btn-volver', '#btn-seleccionar', '#btn-editar-carpeta'].forEach((x) => $(x).classList.add('oculto'));
   ['#btn-cancelar-sel', '#btn-todas'].forEach((x) => $(x).classList.remove('oculto'));
   document.body.classList.add('seleccionando');
   pintar();
@@ -173,7 +173,7 @@ function salirSeleccion() {
   seleccion = null;
   $('#acciones-normal').classList.remove('oculto');
   $('#acciones-seleccion').classList.add('oculto');
-  ['#btn-volver', '#btn-seleccionar'].forEach((x) => $(x).classList.remove('oculto'));
+  ['#btn-volver', '#btn-seleccionar', '#btn-editar-carpeta'].forEach((x) => $(x).classList.remove('oculto'));
   ['#btn-cancelar-sel', '#btn-todas'].forEach((x) => $(x).classList.add('oculto'));
   document.body.classList.remove('seleccionando');
   if (actual) pintarCabecera();
@@ -330,6 +330,16 @@ export function iniciarCarpeta() {
   $('#btn-zip').addEventListener('click', () => descargar(archivos));
 
   $('#btn-seleccionar').addEventListener('click', () => entrarSeleccion());
+  $('#btn-editar-carpeta').addEventListener('click', () => {
+    if (!actual) return;
+    // Las fotos pendientes van por nombre de carpeta: se espera a que terminen.
+    if (resumen(actual.nombre).pendientes) return aviso('Espera a que terminen de subir las fotos para editar la carpeta', 4000);
+    pedirEditarCarpeta({ id: actual.id, nombre: actual.nombre }, (c) => {
+      actual.nombre = c.nombre;
+      pintarCabecera();
+      aviso('✅ Carpeta actualizada', 3000);
+    });
+  });
   $('#btn-cancelar-sel').addEventListener('click', () => { salirSeleccion(); pintar(); });
   $('#btn-todas').addEventListener('click', () => {
     const todas = archivos.every((a) => seleccion.has(a.id));

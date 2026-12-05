@@ -28,7 +28,7 @@ const props = PropertiesService.getScriptProperties();
 /* ---------- Entrada ---------- */
 
 function doGet() {
-  return json_({ ok: true, app: 'fotos-mantenimiento', version: 6 });
+  return json_({ ok: true, app: 'fotos-mantenimiento', version: 7 });
 }
 
 function doPost(e) {
@@ -43,6 +43,7 @@ function doPost(e) {
       miniatura: miniatura_,
       miniaturas: miniaturas_,
       crearCarpeta: crearCarpeta_,
+      editarCarpeta: editarCarpeta_,
       descargar: descargar_,
       cambiarPin: cambiarPin_,
       pinCompaneros: pinCompaneros_,
@@ -182,6 +183,28 @@ function subir_(req) {
 function crearCarpeta_(req) {
   const r = carpetaRuta_(req.nombre);
   return { id: r.carpeta.getId(), nombre: r.ruta, fecha: r.carpeta.getDateCreated().getTime() };
+}
+
+// Cambia el nombre (fecha + sector) de una carpeta y, si se indica, la
+// pasa a otro periodo (por ejemplo desde "Subidas de compañeros").
+function editarCarpeta_(req) {
+  const c = DriveApp.getFolderById(req.carpetaId);
+  dentroDeRaiz_(c);
+  const nombre = limpiarNombre_(req.nombre);
+  if (!nombre) throw new Error('Falta el nombre de la carpeta');
+  let destino = null;
+  if (req.periodo) destino = carpetaRuta_(req.periodo).carpeta;
+  const padres = c.getParents();
+  const padre = padres.hasNext() ? padres.next() : null;
+  const enDestino = destino ? destino : padre;
+  // No dejar dos carpetas con el mismo nombre en el mismo periodo.
+  if (enDestino) {
+    const it = enDestino.getFoldersByName(nombre);
+    while (it.hasNext()) if (it.next().getId() !== c.getId()) throw new Error('Ya existe una carpeta con ese nombre en ese periodo');
+  }
+  c.setName(nombre);
+  if (destino && (!padre || padre.getId() !== destino.getId())) c.moveTo(destino);
+  return { id: c.getId(), nombre: rutaDe_(c) };
 }
 
 // Devuelve los periodos y todas las carpetas de trabajo. El "nombre" de
