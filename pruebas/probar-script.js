@@ -1,0 +1,46 @@
+const fs=require('fs'); const vm=require('vm');
+// Prueba el script de Google simulando Drive. Uso: node pruebas/probar-script.js
+const src=fs.readFileSync(require('path').join(__dirname,'..','apps-script','Codigo.gs'),'utf8');
+const store={}; let fid=0;
+function carpeta(nombre,padre){const hijos=[],files=[];const o={id:'D'+(fid++),nombre,padre,hijos,files,
+ getId:()=>o.id,getName:()=>nombre,isTrashed:()=>false,getDateCreated:()=>new Date(),getUrl:()=>'u',
+ getParents:()=>it(padre?[padre]:[]),getFolders:()=>it(hijos),getFoldersByName:n=>it(hijos.filter(h=>h.nombre===n)),
+ createFolder:n=>{const c=carpeta(n,o);hijos.push(c);return c},getFiles:()=>it(files),getFilesByName:n=>it(files.filter(f=>f.getName()===n)),
+ createFile:b=>{const f=archivo(b.n,o,b.len);files.push(f);return f}};todo[o.id]=o;return o}
+function archivo(n,padre,len){const o={id:'A'+(fid++),getId:()=>o.id,getName:()=>n,getSize:()=>len,getMimeType:()=>'image/jpeg',
+ getParents:()=>it([padre]),getThumbnail:()=>({getBytes:()=>[1,2]}),getBlob:()=>({getBytes:()=>[1,2,3]}),setTrashed:()=>{padre.files.splice(padre.files.indexOf(o),1)},
+ moveTo:d=>{padre.files.splice(padre.files.indexOf(o),1);d.files.push(o);padre=d}};todo[o.id]=o;return o}
+function it(a){let i=0;return{hasNext:()=>i<a.length,next:()=>a[i++]}}
+const todo={}; const root=carpeta('root',null);
+const ctx={console,JSON,String,Number,Date,Object,Array,Error,RegExp,encodeURIComponent,
+ PropertiesService:{getScriptProperties:()=>({getProperty:k=>store[k]||null,setProperty:(k,v)=>store[k]=v,deleteProperty:k=>delete store[k]})},
+ CacheService:{getScriptCache:()=>({get:()=>null,put:()=>{},remove:()=>{}})},
+ LockService:{getScriptLock:()=>({waitLock:()=>{},releaseLock:()=>{}})},
+ DriveApp:{getRootFolder:()=>root,createFolder:n=>root.createFolder(n),getFolderById:id=>todo[id],getFileById:id=>todo[id]},
+ Utilities:{base64Decode:s=>s,newBlob:(b,t,n)=>({n,len:b.length}),base64Encode:b=>'xx'},
+ ContentService:{createTextOutput:t=>({setMimeType:()=>JSON.parse(t)}),MimeType:{JSON:1}},
+ ScriptApp:{getOAuthToken:()=>'t'},UrlFetchApp:{fetchAll:()=>{throw new Error('sin permiso')}},Logger:{log:()=>{}}};
+vm.createContext(ctx); vm.runInContext(src,ctx);
+const P=(o)=>ctx.doPost({postData:{contents:JSON.stringify({pin:'1234',...o})}});
+let r;
+const ok=(n,x)=>console.log((x.ok?'OK ':'XX ')+n,x.ok?'':x.error);
+ok('ping',P({accion:'ping'}));
+r=P({accion:'crearCarpeta',nombre:'2026-12 · Alturas/2026-12-05 Galería 3'});ok('crearCarpeta',r);
+const cid=r.id;
+r=P({accion:'subir',carpeta:'2026-12 · Alturas/2026-12-05 Galería 3',nombre:'a.jpg',tamano:4,datos:'abcd'});ok('subir',r);const f1=r.id;
+r=P({accion:'subir',carpeta:'2026-12 · Alturas/2026-12-05 Galería 3',nombre:'b.jpg',tamano:4,datos:'abcd'});ok('subir 2',r);const f2=r.id;
+ok('repetida',P({accion:'subir',carpeta:'2026-12 · Alturas/2026-12-05 Galería 3',nombre:'a.jpg',tamano:4,datos:'abcd'}));
+r=P({accion:'carpetas'});ok('carpetas',r);console.log('   ',JSON.stringify(r.carpetas.map(c=>c.nombre)));
+r=P({accion:'archivos',carpetaId:cid});ok('archivos',r);console.log('    nombre:',r.nombre,'n:',r.archivos.length);
+ok('miniaturas',P({accion:'miniaturas',ids:[f1],carpetaId:cid}));
+ok('descargar',P({accion:'descargar',id:f1}));
+ok('moverArchivos',P({accion:'moverArchivos',ids:[f2],destino:'2026-12 · Alturas/Otra'}));
+ok('eliminarArchivos',P({accion:'eliminarArchivos',ids:[f1]}));
+ok('guardarConfig',P({accion:'guardarConfig',config:{equipos:{Alturas:['Domo'],Suelo:['SOS']}}}));
+r=P({accion:'leerConfig'});ok('leerConfig',r);
+ok('pinCompaneros',P({accion:'pinCompaneros',nuevoPin:'9999'}));
+r=ctx.doPost({postData:{contents:JSON.stringify({pin:'9999',accion:'subir',carpeta:'X/2026-12-05 Galería 4 (Carlos)',nombre:'c.jpg',tamano:4,datos:'abcd'})}});ok('companero subir',r);
+r=ctx.doPost({postData:{contents:JSON.stringify({pin:'9999',accion:'carpetas'})}});console.log(r.ok?'XX companero NO debería listar':'OK companero bloqueado:',r.error);
+console.log('   ',JSON.stringify(P({accion:'carpetas'}).carpetas.map(c=>c.nombre)));
+ok('cambiarPin',P({accion:'cambiarPin',nuevoPin:'4321'}));
+r=P({accion:'ping'});console.log(r.ok?'XX PIN viejo aún sirve':'OK PIN viejo rechazado');

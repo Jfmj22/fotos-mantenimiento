@@ -56,6 +56,7 @@ App web (PWA) de Jhon Faver Mendoza Javela para reemplazar WhatsApp al pasar las
 | `icons/` | Ícono elegido: arco de túnel naranja + cámara blanca sobre azul (`icono.svg`; PNG 192/512 y `icon-maskable-512.png`) |
 | `sw.js` / `manifest.json` | (además) **trabajador de subida**: lee `fotos-mtto/pendientes` de IndexedDB, usa el PIN/URL del registro `__ajustes`, base64 por pedazos, borra el registro al subir |
 | `apps-script/Codigo.gs` | Servidor en Google (copiar y pegar en script.google.com) |
+| `pruebas/probar-script.js` | Prueba todas las acciones de `Codigo.gs` con un Drive simulado: `node pruebas/probar-script.js`. **Correrla antes de subir cualquier cambio del script** |
 | `docs/instalacion.md` | Guía de instalación |
 
 ## Acciones del script
@@ -85,6 +86,7 @@ App web (PWA) de Jhon Faver Mendoza Javela para reemplazar WhatsApp al pasar las
 - [ ] Versión nativa Android con acceso por IP local.
 
 ## Historial
+- 2026-12-05 — **Arreglo urgente del script**: al cambiar `miniaturas_` se borraron por error `moverArchivos_`, `eliminarArchivos_`, `leerConfig_` y `guardarConfig_` (el script fallaba en todo). Restauradas y agregada `pruebas/probar-script.js`.
 - 2026-12-05 — **Miniaturas rápidas**: guardadas en el celular, lotes de 20 con 3 en paralelo, y script v6 con `fetchAll`. Las miniaturas son de baja calidad solo para la grilla; descargar/visor usan la foto original.
 - 2026-12-05 — **Subidas en segundo plano** desde el service worker + Background Sync; miniaturas livianas; avisos agrupados por cuadro. Probado: pantalla fluida (cuadros de ~17 ms) y las fotos terminaron de subir con la app cerrada.
 - 2026-12-05 — Fecha del mantenimiento al crear carpeta (`periodoDeFecha` en `periodos.js`).

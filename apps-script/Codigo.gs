@@ -306,6 +306,44 @@ function miniaturas_(req) {
   return { miniaturas: out };
 }
 
+// Mueve fotos a otra carpeta (ruta "Periodo/Carpeta"; se crea si no existe).
+function moverArchivos_(req) {
+  const destino = carpetaRuta_(req.destino).carpeta;
+  let movidas = 0;
+  (req.ids || []).forEach((id) => {
+    const f = DriveApp.getFileById(id);
+    dentroDeRaiz_(f);
+    f.moveTo(destino);
+    movidas++;
+  });
+  return { movidas, destinoId: destino.getId() };
+}
+
+// Manda fotos a la papelera de Google Drive (se pueden recuperar 30 días).
+function eliminarArchivos_(req) {
+  let borradas = 0;
+  (req.ids || []).forEach((id) => {
+    const f = DriveApp.getFileById(id);
+    dentroDeRaiz_(f);
+    f.setTrashed(true);
+    borradas++;
+  });
+  return { borradas };
+}
+
+// Ajustes compartidos entre equipos (botones de equipos de la cámara).
+function leerConfig_() {
+  const txt = props.getProperty('CONFIG');
+  return { config: txt ? JSON.parse(txt) : null };
+}
+
+function guardarConfig_(req) {
+  const txt = JSON.stringify(req.config || {});
+  if (txt.length > 8000) throw new Error('Configuración demasiado grande');
+  props.setProperty('CONFIG', txt);
+  return {};
+}
+
 function descargar_(req) {
   const f = DriveApp.getFileById(req.id);
   dentroDeRaiz_(f);
