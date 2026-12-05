@@ -50,7 +50,7 @@ function listaPeriodos() {
   // Las subidas de compañeros van primero para verlas apenas lleguen.
   if (datos?.carpetas.some((c) => c.periodo === COMPANEROS)) lista.unshift(COMPANEROS);
   if (datos?.carpetas.some((c) => c.periodo === OTRAS)) lista.push(OTRAS);
-  if (datos?.carpetas.some((c) => c.periodo === PAPELERA)) lista.push(PAPELERA);
+  lista.push(PAPELERA);   // siempre visible, aunque esté vacía
   return lista;
 }
 

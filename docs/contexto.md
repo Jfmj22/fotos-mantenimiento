@@ -88,6 +88,7 @@ App web (PWA) de Jhon Faver Mendoza Javela para reemplazar WhatsApp al pasar las
 - [ ] Versión nativa Android con acceso por IP local.
 
 ## Historial
+- 2026-12-05 — El chip Papelera se muestra siempre (antes solo si tenía fotos).
 - 2026-12-05 — **No repetir fotos**: al escoger de la galería o compartir, se omiten las que ya están en esa carpeta (por nombre, también con la extensión .jpg de las comprimidas) y se avisa "Subiendo N · M ya estaban". Además el script ya omitía misma foto (nombre + tamaño). Caso real: de 88 fotos llegaron 79.
 - 2026-12-05 — **Papelera de la app** (carpeta `Papelera` con la estructura original; chip "Eliminadas · Papelera"; dentro: Restaurar todo / Borrar todo y en selección Restaurar, Descargar, Borrar definitivo; se vacía sola a los 30 días: `purgarPapelera_` corre como máximo cada 12 h al listar). **Eliminar al instante**: las fotos salen de la grilla de una vez, se borran por detrás en lotes de 15 (3 a la vez), vuelven si fallan, y hay **Deshacer** en el aviso. Script v8.
 - 2026-12-05 — **Fotos comprimidas por defecto** (Ajustes → Calidad: Comprimidas/Originales) y **botón HD** en la cámara (fotos siguientes en calidad original; se apaga al cerrar la cámara). La compresión se hace una por una antes de guardar en IndexedDB. Se decidió seguir con Google Drive (no Cloudflare R2 por ahora: R2 exige tarjeta). Pendiente: archivo automático >10 días al PC de Cajamarca con rclone.
