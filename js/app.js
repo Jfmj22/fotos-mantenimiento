@@ -1,40 +1,60 @@
-// Arranque: PIN, rol, menú y cambio entre vistas.
+// Arranque: PIN, rol, rutas (#carpetas, #carpeta/ID, #ajustes, #subir).
 import { llamar } from './api.js';
 import { obtenerPin, obtenerRol, guardarPin, borrarPin, pinRecordado } from './pin.js';
 import { $, aviso } from './util.js';
-import { iniciarSubir, recibirCompartidos, reiniciarModo } from './subir.js';
-import { iniciarDescargar, cargarCarpetas } from './descargar.js';
+import { pintarIconos } from './iconos.js';
+import { iniciarCamara } from './camara.js';
+import { agregarFotos, hayPendientes } from './cola.js';
+import { iniciarCarpetas, mostrarCarpetas, elegirCarpeta, olvidarCarpetas } from './carpetas.js';
+import { iniciarCarpeta, abrirCarpeta, carpetaActual } from './carpeta.js';
+import { iniciarCompanero, recibirEnCompanero } from './companero.js';
+import { tomarCompartidos, borrarCompartidos } from './compartidos.js';
 
-const VISTAS = ['pin', 'subir', 'descargar', 'ajustes'];
-let carpetasCargadas = false;
+const VISTAS = ['pin', 'carpetas', 'carpeta', 'ajustes', 'subir'];
+let compartidosPendientes = [];
 
-function esAdmin() { return obtenerRol() === 'admin'; }
+const esAdmin = () => obtenerRol() === 'admin';
 
 function mostrar(vista) {
-  document.body.classList.toggle('companero', !esAdmin());
   VISTAS.forEach((v) => $(`#vista-${v}`).classList.toggle('oculto', v !== vista));
-  $('#menu').classList.toggle('oculto', vista === 'pin');
+  // El menú inferior solo en Carpetas y Ajustes (en una carpeta van los botones de subir).
+  $('#menu').classList.toggle('oculto', !['carpetas', 'ajustes'].includes(vista));
   document.querySelectorAll('#menu a').forEach((a) => a.classList.toggle('activo', a.dataset.vista === vista));
-  if (vista === 'descargar' && !carpetasCargadas) { carpetasCargadas = true; cargarCarpetas(); }
-}
-
-// Compañeros: solo "Subir". Admin: en PC "Descargar", en celular "Subir".
-function vistaInicial() {
-  if (!esAdmin()) return 'subir';
-  const h = location.hash.slice(1);
-  if (VISTAS.includes(h) && h !== 'pin') return h;
-  return matchMedia('(pointer: coarse)').matches ? 'subir' : 'descargar';
+  document.body.dataset.vista = vista;
+  window.scrollTo(0, 0);
 }
 
 function enrutar() {
   if (!obtenerPin()) return mostrar('pin');
-  mostrar(vistaInicial());
+  if (!esAdmin()) return mostrar('subir');
+  const [ruta, id] = location.hash.slice(1).split('/');
+  if (ruta === 'carpeta' && id) {
+    mostrar('carpeta');
+    if (carpetaActual()?.id !== id || !document.querySelector('#grilla .foto, #grilla .vacio')) abrirCarpeta(id);
+    return;
+  }
+  if (ruta === 'ajustes') return mostrar('ajustes');
+  mostrar('carpetas');
+  mostrarCarpetas();
+}
+
+// Fotos que llegaron por "Compartir": el admin escoge la carpeta.
+async function atenderCompartidos() {
+  if (!compartidosPendientes.length || !obtenerPin()) return;
+  const archivos = compartidosPendientes;
+  compartidosPendientes = [];
+  if (!esAdmin()) { recibirEnCompanero(archivos); borrarCompartidos(); return; }
+  const c = await elegirCarpeta(`¿Dónde guardo ${archivos.length} ${archivos.length === 1 ? 'foto' : 'fotos'}?`);
+  borrarCompartidos();
+  if (!c) return aviso('No se subieron las fotos compartidas');
+  agregarFotos(archivos, c.nombre);
+  location.hash = `#carpeta/${c.id}`;
 }
 
 function salir() {
   borrarPin();
-  carpetasCargadas = false;
-  reiniciarModo();
+  olvidarCarpetas();
+  location.hash = '';
   mostrar('pin');
 }
 
@@ -49,6 +69,7 @@ async function entrar(e) {
     $('#pin').value = '';
     msg.textContent = '';
     enrutar();
+    atenderCompartidos();
   } catch (err) {
     msg.textContent = err.message;
   }
@@ -64,9 +85,7 @@ async function cambiarPin(e) {
     guardarPin(nuevo, pinRecordado(), 'admin');
     $('#nuevo-pin').value = '';
     msg.textContent = '✅ PIN cambiado';
-  } catch (err) {
-    msg.textContent = err.message;
-  }
+  } catch (err) { msg.textContent = err.message; }
 }
 
 async function pinCompaneros(e) {
@@ -78,12 +97,19 @@ async function pinCompaneros(e) {
     const r = await llamar('pinCompaneros', { nuevoPin: nuevo });
     $('#pin-companeros').value = '';
     msg.textContent = r.activo ? '✅ PIN de compañeros guardado' : 'PIN de compañeros desactivado';
-  } catch (err) {
-    msg.textContent = err.message;
-  }
+  } catch (err) { msg.textContent = err.message; }
 }
 
-// Si el PIN guardado deja de servir (lo cambiaron), se pide otra vez.
+/* ---------- Inicio ---------- */
+
+pintarIconos();
+
+// Celular con "Sitio de escritorio": pantalla angosta pero ventana ancha.
+if (matchMedia('(pointer: coarse)').matches && screen.width < 700 && window.innerWidth > 900) {
+  $('#aviso-escritorio').classList.remove('oculto');
+}
+document.body.classList.toggle('es-pc', !matchMedia('(pointer: coarse)').matches);
+
 window.addEventListener('pin-invalido', (e) => {
   if ($('#vista-pin').classList.contains('oculto')) {
     salir();
@@ -94,25 +120,33 @@ window.addEventListener('pin-invalido', (e) => {
 $('#form-pin').addEventListener('submit', entrar);
 $('#form-cambiar-pin').addEventListener('submit', cambiarPin);
 $('#form-pin-companeros').addEventListener('submit', pinCompaneros);
-$('#btn-salir').addEventListener('click', () => { location.hash = ''; salir(); });
+$('#btn-salir').addEventListener('click', salir);
+$('#btn-salir-comp').addEventListener('click', salir);
 window.addEventListener('hashchange', enrutar);
 
-// Celular con "Sitio de escritorio" activado: pantalla física angosta
-// pero ventana ancha. Se avisa para que lo desactive.
-if (matchMedia('(pointer: coarse)').matches && screen.width < 700 && window.innerWidth > 900) {
-  $('#aviso-escritorio').classList.remove('oculto');
+iniciarCamara();
+iniciarCarpetas((id) => { location.hash = `#carpeta/${id}`; });
+iniciarCarpeta();
+iniciarCompanero();
+
+tomarCompartidos()
+  .then((archivos) => { compartidosPendientes = archivos; })
+  .catch(() => {})
+  .finally(() => {
+    if (location.hash === '#subir' && esAdmin()) history.replaceState(null, '', location.pathname);
+    enrutar();
+    atenderCompartidos();
+  });
+
+// Service worker: cuando hay una versión nueva, se recarga una vez para
+// no quedar con una mezcla de archivos viejos y nuevos.
+if ('serviceWorker' in navigator) {
+  let recargado = false;
+  const habiaControlador = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (recargado || !habiaControlador || hayPendientes()) return;
+    recargado = true;
+    location.reload();
+  });
+  navigator.serviceWorker.register('sw.js').then((reg) => reg.update()).catch(() => {});
 }
-
-iniciarSubir();
-iniciarDescargar();
-
-// Fotos compartidas desde WhatsApp u otra app: van directo a "Subir".
-recibirCompartidos().then((n) => {
-  if (n) {
-    history.replaceState(null, '', location.pathname + '#subir');
-    aviso(`📥 ${n} fotos recibidas. Escoge la carpeta y toca "Subir fotos".`, 5000);
-  }
-  enrutar();
-}).catch(enrutar);
-
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});

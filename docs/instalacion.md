@@ -63,6 +63,11 @@ Después de 1 o 2 minutos la app queda en:
 
 ## Si cambias el script después
 
+1. Copia de nuevo todo `apps-script/Codigo.gs` y pégalo en tu proyecto de script.google.com (reemplazando todo). Si nunca cambiaste el PIN desde la app, revisa `PIN_INICIAL`.
+2. Guarda 💾.
+3. Sigue con lo de abajo para publicar la nueva versión.
+
+
 **Implementar** → **Administrar implementaciones** → ✏️ → *Versión*: **Nueva versión** → **Implementar**.
 Así la URL sigue siendo la misma. (Si haces "Nueva implementación", cambia la URL.)
 

@@ -24,7 +24,7 @@ const props = PropertiesService.getScriptProperties();
 /* ---------- Entrada ---------- */
 
 function doGet() {
-  return json_({ ok: true, app: 'fotos-mantenimiento', version: 1 });
+  return json_({ ok: true, app: 'fotos-mantenimiento', version: 2 });
 }
 
 function doPost(e) {
@@ -37,6 +37,8 @@ function doPost(e) {
       carpetas: listarCarpetas_,
       archivos: listarArchivos_,
       miniatura: miniatura_,
+      miniaturas: miniaturas_,
+      crearCarpeta: crearCarpeta_,
       descargar: descargar_,
       cambiarPin: cambiarPin_,
       pinCompaneros: pinCompaneros_,
@@ -158,6 +160,13 @@ function subir_(req) {
   return { id: archivo.getId(), carpetaId: carpeta.getId() };
 }
 
+function crearCarpeta_(req) {
+  const nombre = limpiarNombre_(req.nombre);
+  if (!nombre) throw new Error('Falta el nombre de la carpeta');
+  const c = carpetaGrupo_(nombre);
+  return { id: c.getId(), nombre: c.getName(), fecha: c.getDateCreated().getTime() };
+}
+
 function listarCarpetas_() {
   const it = raiz_().getFolders();
   const lista = [];
@@ -202,6 +211,21 @@ function miniatura_(req) {
   let blob = null;
   try { blob = f.getThumbnail(); } catch (e) { /* aún no generada */ }
   return { datos: blob ? Utilities.base64Encode(blob.getBytes()) : null };
+}
+
+// Varias miniaturas en una sola llamada (mucho más rápido que una por una).
+function miniaturas_(req) {
+  const ids = (req.ids || []).slice(0, 30);
+  const out = {};
+  ids.forEach((id) => {
+    try {
+      const f = DriveApp.getFileById(id);
+      dentroDeRaiz_(f);
+      const blob = f.getThumbnail();
+      out[id] = blob ? Utilities.base64Encode(blob.getBytes()) : null;
+    } catch (e) { out[id] = null; }
+  });
+  return { miniaturas: out };
 }
 
 function descargar_(req) {

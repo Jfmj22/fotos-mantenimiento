@@ -1,10 +1,20 @@
 // Funciones pequeñas compartidas.
 export const $ = (sel) => document.querySelector(sel);
 
+const p2 = (n) => String(n).padStart(2, '0');
+
 export function fechaHoy() {
   const d = new Date();
-  const p = (n) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+  return `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`;
+}
+
+// "2026-12-05 SOS 1 túnel" → { titulo: "SOS 1 túnel", fecha: "vie, 5 dic 2026" }
+export function partirNombre(nombre) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})\s+(.*)$/.exec(nombre);
+  if (!m) return { titulo: nombre, fecha: '' };
+  const d = new Date(+m[1], +m[2] - 1, +m[3]);
+  const fecha = d.toLocaleDateString('es-CO', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+  return { titulo: m[4], fecha };
 }
 
 export function tamanoLegible(bytes) {
@@ -47,3 +57,7 @@ export async function enParalelo(items, n, tarea) {
   });
   await Promise.all(trabajadores);
 }
+
+// Ventanas emergentes (hojas inferiores en celular).
+export function abrirModal(id) { $(id).classList.remove('oculto'); document.body.classList.add('con-modal'); }
+export function cerrarModal(id) { $(id).classList.add('oculto'); document.body.classList.remove('con-modal'); }

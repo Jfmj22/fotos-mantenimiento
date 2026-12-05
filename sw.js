@@ -1,15 +1,21 @@
-// Service worker: guarda la app para que abra rápido.
-// Primero intenta la red (para recibir actualizaciones) y si no hay
-// conexión usa la copia guardada. Las llamadas a Google no se guardan.
-const CACHE = 'fotos-mtto-v4';
+// Service worker: guarda la app para que abra rápido y sin internet.
+// Siempre intenta primero la red SIN la caché HTTP del navegador (así no
+// se mezclan archivos viejos y nuevos) y si no hay conexión usa la copia
+// guardada. Las llamadas a Google no pasan por aquí.
+const CACHE = 'fotos-mtto-v5';
 const ARCHIVOS = [
-  './', 'index.html', 'css/estilos.css', 'manifest.json',
-  'js/app.js', 'js/api.js', 'js/config.js', 'js/pin.js', 'js/util.js',
-  'js/subir.js', 'js/descargar.js', 'js/camara.js', 'icons/icon-192.png',
+  './', 'index.html', 'css/estilos.css', 'manifest.json', 'icons/icon-192.png',
+  'js/app.js', 'js/api.js', 'js/config.js', 'js/pin.js', 'js/util.js', 'js/iconos.js',
+  'js/cola.js', 'js/carpetas.js', 'js/carpeta.js', 'js/companero.js', 'js/compartidos.js',
+  'js/camara.js', 'js/descargar.js',
 ];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ARCHIVOS)).then(() => self.skipWaiting()));
+  e.waitUntil(
+    caches.open(CACHE)
+      .then((c) => c.addAll(ARCHIVOS.map((u) => new Request(u, { cache: 'reload' }))))
+      .then(() => self.skipWaiting())
+  );
 });
 
 self.addEventListener('activate', (e) => {
@@ -20,8 +26,7 @@ self.addEventListener('activate', (e) => {
   );
 });
 
-// Fotos compartidas desde WhatsApp u otra app (Web Share Target).
-// Se guardan en una caché y la app las toma al abrir.
+// Fotos compartidas desde WhatsApp o la Galería (Web Share Target).
 async function recibirCompartidas(request) {
   const datos = await request.formData();
   const fotos = datos.getAll('fotos').filter((f) => f && f.size);
@@ -30,7 +35,7 @@ async function recibirCompartidas(request) {
     new Request(`compartido/${Date.now()}_${i}`),
     new Response(f, { headers: { 'Content-Type': f.type || 'image/jpeg', 'X-Nombre': encodeURIComponent(f.name || `foto_${i}.jpg`) } })
   )));
-  return Response.redirect('./#subir', 303);
+  return Response.redirect('./', 303);
 }
 
 self.addEventListener('fetch', (e) => {
@@ -41,12 +46,14 @@ self.addEventListener('fetch', (e) => {
   }
   if (e.request.method !== 'GET' || url.origin !== location.origin) return;
   e.respondWith(
-    fetch(e.request)
+    fetch(e.request, { cache: 'no-cache' })
       .then((r) => {
-        const copia = r.clone();
-        caches.open(CACHE).then((c) => c.put(e.request, copia));
+        if (r.ok) {
+          const copia = r.clone();
+          caches.open(CACHE).then((c) => c.put(e.request, copia));
+        }
         return r;
       })
-      .catch(() => caches.match(e.request))
+      .catch(() => caches.match(e.request, { ignoreSearch: true }))
   );
 });

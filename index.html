@@ -3,141 +3,197 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#1f4e79">
+  <meta name="theme-color" content="#173a63">
   <title>Fotos Mantenimiento</title>
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icons/icon-192.png">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
-  <link rel="stylesheet" href="css/estilos.css">
+  <link rel="stylesheet" href="css/estilos.css?v=5">
 </head>
 <body>
-  <header class="barra">
-    <h1>📷 Fotos Mantenimiento</h1>
-    <nav id="menu" class="menu oculto">
-      <a href="#subir" data-vista="subir"><i>⬆️</i><span>Subir</span></a>
-      <a href="#descargar" data-vista="descargar" class="solo-admin"><i>⬇️</i><span>Descargar</span></a>
-      <a href="#ajustes" data-vista="ajustes" class="solo-admin"><i>⚙️</i><span>Ajustes</span></a>
-    </nav>
-  </header>
-
   <p id="aviso-escritorio" class="aviso-escritorio oculto">
     Se ve pequeño porque Chrome está en <b>"Sitio de escritorio"</b>. Desactívalo en el menú ⋮ de Chrome.
   </p>
 
-  <main>
-    <!-- PIN -->
-    <section id="vista-pin" class="vista">
-      <div class="tarjeta centro">
-        <h2>Ingresa tu PIN</h2>
-        <form id="form-pin">
-          <input id="pin" type="password" inputmode="numeric" autocomplete="current-password"
-                 maxlength="8" placeholder="PIN" required>
-          <label class="check"><input id="recordar" type="checkbox"> Recordar en este equipo</label>
-          <button class="btn primario" type="submit">Entrar</button>
-          <p id="pin-msg" class="msg"></p>
-        </form>
-      </div>
-    </section>
+  <!-- ============ PIN ============ -->
+  <section id="vista-pin" class="vista vista-pin oculto">
+    <div class="pin-marca">
+      <div class="logo"><i data-ico="camara"></i></div>
+      <h1>Fotos Mantenimiento</h1>
+      <p>Fotos de trabajo organizadas en tu Google Drive</p>
+    </div>
+    <form id="form-pin" class="pin-tarjeta">
+      <label for="pin">PIN de acceso</label>
+      <input id="pin" type="password" inputmode="numeric" autocomplete="current-password"
+             maxlength="8" placeholder="••••" required>
+      <label class="check"><input id="recordar" type="checkbox"> Recordar en este equipo</label>
+      <button class="btn btn-primario btn-bloque" type="submit">Entrar</button>
+      <p id="pin-msg" class="msg"></p>
+    </form>
+  </section>
 
-    <!-- SUBIR -->
-    <section id="vista-subir" class="vista oculto">
-      <div class="tarjeta">
-        <div id="modo-carpeta" class="pestanas solo-admin">
-          <button type="button" data-modo="nueva" class="activo">Carpeta nueva</button>
-          <button type="button" data-modo="existente">Carpeta existente</button>
-        </div>
-        <div id="bloque-nueva">
-          <label for="grupo">Nombre del grupo</label>
-          <input id="grupo" type="text" maxlength="100" placeholder="Ej: SOS 1 cambio batería" autocomplete="off">
-          <div id="recientes" class="chips"></div>
-        </div>
-        <div id="bloque-existente" class="oculto">
-          <input id="buscar-existente" type="search" placeholder="Buscar carpeta…">
-          <select id="sel-existente" size="6"></select>
-        </div>
-        <p class="ayuda">Carpeta: <b id="carpeta-final">—</b></p>
+  <!-- ============ CARPETAS ============ -->
+  <section id="vista-carpetas" class="vista oculto">
+    <header class="barra">
+      <div class="barra-titulo">
+        <h1>Carpetas</h1>
+        <p>Google Drive · Fotos Mantenimiento</p>
       </div>
+      <button id="btn-recargar" class="btn-icono" aria-label="Actualizar"><i data-ico="recargar"></i></button>
+    </header>
+    <div class="contenido">
+      <div class="buscador">
+        <i data-ico="buscar"></i>
+        <input id="buscar" type="search" placeholder="Buscar carpeta (ej: SOS 1)">
+      </div>
+      <ul id="lista-carpetas" class="lista-carpetas"></ul>
+    </div>
+    <button id="btn-nueva" class="fab"><i data-ico="mas"></i><span>Nueva carpeta</span></button>
+  </section>
 
-      <div class="tarjeta">
-        <div class="fila">
-          <label class="btn">🖼️ Galería
-            <input id="in-galeria" type="file" accept="image/*" multiple hidden>
-          </label>
-          <button id="btn-camara" type="button" class="btn">📸 Cámara</button>
-          <!-- Respaldo si el navegador no permite la cámara dentro de la app -->
-          <input id="in-camara" type="file" accept="image/*" capture="environment" hidden>
-        </div>
-        <p class="ayuda">💡 <b>📸 Cámara</b> sube cada foto que tomes directo a la carpeta. Para fotos que ya tienes: en la Galería del teléfono márcalas y toca <b>Compartir → Fotos Mtto</b>.</p>
-        <p id="resumen-cola" class="ayuda">No hay fotos seleccionadas.</p>
-        <ul id="cola" class="cola"></ul>
-        <div class="fila acciones">
-          <button id="btn-subir" class="btn primario" disabled>Subir fotos</button>
-          <button id="btn-reintentar" class="btn oculto">Reintentar fallidas</button>
-          <button id="btn-limpiar" class="btn">Limpiar</button>
-        </div>
+  <!-- ============ UNA CARPETA ============ -->
+  <section id="vista-carpeta" class="vista oculto">
+    <header class="barra">
+      <button id="btn-volver" class="btn-icono" aria-label="Volver"><i data-ico="atras"></i></button>
+      <div class="barra-titulo">
+        <h1 id="carpeta-titulo">Carpeta</h1>
+        <p id="carpeta-sub"></p>
       </div>
-    </section>
+      <button id="btn-seleccionar" class="btn-icono" aria-label="Seleccionar"><i data-ico="seleccionar"></i></button>
+    </header>
+    <div class="contenido">
+      <div id="estado-subida" class="estado-subida oculto"></div>
+      <div id="grilla" class="grilla"></div>
+      <div id="carpeta-vacia" class="vacio oculto">
+        <i data-ico="imagen"></i>
+        <p><b>Carpeta vacía</b><br>Toma fotos con la cámara o súbelas desde la galería.</p>
+      </div>
+    </div>
+    <footer class="barra-acciones">
+      <div id="acciones-normal" class="acciones">
+        <label class="btn btn-secundario">
+          <i data-ico="imagen"></i><span>Galería</span>
+          <input id="in-galeria" type="file" accept="image/*" multiple hidden>
+        </label>
+        <button id="btn-camara" class="btn btn-primario"><i data-ico="camara"></i><span>Cámara</span></button>
+        <button id="btn-zip" class="btn btn-secundario solo-pc"><i data-ico="descargar"></i><span>Descargar todo</span></button>
+      </div>
+      <div id="acciones-seleccion" class="acciones oculto">
+        <button id="btn-cancelar-sel" class="btn btn-secundario">Cancelar</button>
+        <button id="btn-todas" class="btn btn-secundario">Todas</button>
+        <button id="btn-bajar-sel" class="btn btn-primario" disabled><i data-ico="descargar"></i><span>Descargar</span></button>
+      </div>
+      <input id="in-camara" type="file" accept="image/*" capture="environment" hidden>
+    </footer>
+  </section>
 
-    <!-- DESCARGAR -->
-    <section id="vista-descargar" class="vista oculto">
-      <div id="panel-carpetas" class="tarjeta">
-        <div class="fila">
-          <input id="buscar" type="search" placeholder="Buscar carpeta (ej: SOS 1)">
-          <button id="btn-actualizar" class="btn">↻</button>
-        </div>
-        <ul id="lista-carpetas" class="lista"></ul>
-      </div>
-
-      <div id="panel-fotos" class="tarjeta oculto">
-        <button id="btn-volver" class="btn">← Carpetas</button>
-        <h2 id="titulo-carpeta"></h2>
-        <div class="fila">
-          <button id="btn-zip-todo" class="btn primario">Descargar todo (ZIP)</button>
-          <button id="btn-zip-sel" class="btn" disabled>Descargar marcadas</button>
-          <label class="check"><input id="marcar-todo" type="checkbox"> Marcar todas</label>
-        </div>
-        <p id="estado-descarga" class="msg"></p>
-        <div id="grilla" class="grilla"></div>
-      </div>
-    </section>
-
-    <!-- AJUSTES -->
-    <section id="vista-ajustes" class="vista oculto">
-      <div class="tarjeta">
-        <h2>Cambiar PIN</h2>
-        <form id="form-cambiar-pin">
-          <input id="nuevo-pin" type="password" inputmode="numeric" maxlength="8"
-                 placeholder="Nuevo PIN (4 a 8 números)" required>
-          <button class="btn primario" type="submit">Guardar</button>
-          <p id="ajustes-msg" class="msg"></p>
-        </form>
-      </div>
-      <div class="tarjeta">
-        <h2>PIN de compañeros</h2>
+  <!-- ============ AJUSTES ============ -->
+  <section id="vista-ajustes" class="vista oculto">
+    <header class="barra">
+      <div class="barra-titulo"><h1>Ajustes</h1><p>Seguridad y acceso</p></div>
+    </header>
+    <div class="contenido">
+      <form id="form-cambiar-pin" class="tarjeta">
+        <div class="tarjeta-cab"><i data-ico="candado"></i><h2>Tu PIN</h2></div>
+        <p class="ayuda">Con tu PIN ves, subes y descargas todas las carpetas.</p>
+        <input id="nuevo-pin" type="password" inputmode="numeric" maxlength="8" placeholder="Nuevo PIN (4 a 8 números)" required>
+        <button class="btn btn-primario btn-bloque" type="submit">Cambiar PIN</button>
+        <p id="ajustes-msg" class="msg"></p>
+      </form>
+      <form id="form-pin-companeros" class="tarjeta">
+        <div class="tarjeta-cab"><i data-ico="usuarios"></i><h2>PIN de compañeros</h2></div>
         <p class="ayuda">Con este PIN tus compañeros solo pueden <b>subir</b> fotos: no ven ni descargan nada. Déjalo vacío y guarda para desactivarlo.</p>
-        <form id="form-pin-companeros">
-          <input id="pin-companeros" type="password" inputmode="numeric" maxlength="8"
-                 placeholder="PIN de compañeros (4 a 8 números)">
-          <button class="btn primario" type="submit">Guardar</button>
-          <p id="companeros-msg" class="msg"></p>
-        </form>
-      </div>
+        <input id="pin-companeros" type="password" inputmode="numeric" maxlength="8" placeholder="PIN de compañeros">
+        <button class="btn btn-secundario btn-bloque" type="submit">Guardar</button>
+        <p id="companeros-msg" class="msg"></p>
+      </form>
       <div class="tarjeta">
-        <h2>Este equipo</h2>
+        <div class="tarjeta-cab"><i data-ico="salir"></i><h2>Este equipo</h2></div>
         <p class="ayuda">Si estás en un PC ajeno, cierra sesión al terminar.</p>
-        <button id="btn-salir" class="btn">Cerrar sesión</button>
+        <button id="btn-salir" class="btn btn-peligro btn-bloque">Cerrar sesión</button>
       </div>
-    </section>
-  </main>
+      <p class="pie-app">Fotos Mantenimiento · Jhon Faver Mendoza Javela</p>
+    </div>
+  </section>
 
-  <!-- Cámara dentro de la app: cada foto se sube sola a la carpeta -->
+  <!-- ============ COMPAÑEROS (solo subir) ============ -->
+  <section id="vista-subir" class="vista oculto">
+    <header class="barra">
+      <div class="barra-titulo"><h1>Subir fotos</h1><p>Acceso de compañero</p></div>
+      <button id="btn-salir-comp" class="btn-icono" aria-label="Salir"><i data-ico="salir"></i></button>
+    </header>
+    <div class="contenido">
+      <div class="tarjeta">
+        <label for="grupo-comp">Nombre del grupo</label>
+        <input id="grupo-comp" type="text" maxlength="100" placeholder="Ej: SOS 1 túnel principal" autocomplete="off">
+        <p class="ayuda">Carpeta: <b id="carpeta-comp">—</b></p>
+      </div>
+      <div id="estado-comp" class="estado-subida oculto"></div>
+      <div id="grilla-comp" class="grilla"></div>
+    </div>
+    <footer class="barra-acciones">
+      <div class="acciones">
+        <label class="btn btn-secundario">
+          <i data-ico="imagen"></i><span>Galería</span>
+          <input id="in-galeria-comp" type="file" accept="image/*" multiple hidden>
+        </label>
+        <button id="btn-camara-comp" class="btn btn-primario"><i data-ico="camara"></i><span>Cámara</span></button>
+      </div>
+    </footer>
+  </section>
+
+  <!-- ============ MENÚ INFERIOR ============ -->
+  <nav id="menu" class="menu oculto">
+    <a href="#carpetas" data-vista="carpetas"><i data-ico="carpeta"></i><span>Carpetas</span></a>
+    <a href="#ajustes" data-vista="ajustes"><i data-ico="ajustes"></i><span>Ajustes</span></a>
+  </nav>
+
+  <!-- ============ NUEVA CARPETA ============ -->
+  <div id="modal-nueva" class="modal oculto">
+    <form id="form-nueva" class="hoja">
+      <div class="hoja-asa"></div>
+      <h2>Nueva carpeta</h2>
+      <label for="nombre-nueva">Nombre</label>
+      <input id="nombre-nueva" type="text" maxlength="100" placeholder="Ej: SOS 1 túnel principal" autocomplete="off" required>
+      <p class="ayuda">Se guardará como <b id="vista-previa-nueva">—</b></p>
+      <div id="recientes" class="chips"></div>
+      <div class="hoja-botones">
+        <button type="button" class="btn btn-secundario" data-cerrar>Cancelar</button>
+        <button type="submit" class="btn btn-primario">Crear carpeta</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- ============ ELEGIR CARPETA (fotos compartidas) ============ -->
+  <div id="modal-elegir" class="modal oculto">
+    <div class="hoja">
+      <div class="hoja-asa"></div>
+      <h2 id="elegir-titulo">¿En qué carpeta?</h2>
+      <button id="elegir-nueva" class="btn btn-primario btn-bloque"><i data-ico="mas"></i><span>Nueva carpeta</span></button>
+      <ul id="elegir-lista" class="lista-carpetas compacta"></ul>
+      <div class="hoja-botones"><button type="button" class="btn btn-secundario btn-bloque" data-cerrar>Cancelar</button></div>
+    </div>
+  </div>
+
+  <!-- ============ VISOR DE FOTO ============ -->
+  <div id="visor" class="visor oculto">
+    <div class="visor-barra">
+      <button id="visor-cerrar" class="cam-btn" aria-label="Cerrar"><i data-ico="cerrar"></i></button>
+      <span id="visor-nombre"></span>
+      <button id="visor-bajar" class="cam-btn" aria-label="Descargar"><i data-ico="descargar"></i></button>
+    </div>
+    <img id="visor-img" alt="">
+    <p id="visor-estado" class="visor-estado"></p>
+  </div>
+
+  <!-- ============ CÁMARA ============ -->
   <div id="camara" class="camara oculto">
     <video id="cam-video" playsinline autoplay muted></video>
     <div id="cam-flash" class="cam-flash"></div>
     <div class="cam-arriba">
-      <button id="cam-cerrar" class="cam-btn" aria-label="Cerrar">✕</button>
+      <button id="cam-cerrar" class="cam-btn" aria-label="Cerrar"><i data-ico="cerrar"></i></button>
       <span id="cam-carpeta" class="cam-carpeta"></span>
-      <button id="cam-linterna" class="cam-btn oculto" aria-label="Linterna">🔦</button>
+      <button id="cam-linterna" class="cam-btn oculto" aria-label="Linterna"><i data-ico="linterna"></i></button>
     </div>
     <div class="cam-abajo">
       <img id="cam-ultima" class="cam-ultima" alt="">
@@ -149,6 +205,6 @@
   <div id="aviso" class="aviso oculto"></div>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" defer></script>
-  <script type="module" src="js/app.js"></script>
+  <script type="module" src="js/app.js?v=5"></script>
 </body>
 </html>
