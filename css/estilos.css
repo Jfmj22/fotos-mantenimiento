@@ -261,3 +261,41 @@ select option { padding: 8px; }
   }
   .aviso { bottom: 90px; }
 }
+
+/* ---------- Cámara dentro de la app ---------- */
+body.con-camara { overflow: hidden; }
+.camara { position: fixed; inset: 0; z-index: 20; background: #000; color: #fff; }
+.camara video { width: 100%; height: 100%; object-fit: cover; }
+.cam-flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
+.cam-flash.activo { animation: flash .25s ease-out; }
+@keyframes flash { from { opacity: .8; } to { opacity: 0; } }
+
+.cam-arriba, .cam-abajo {
+  position: absolute; left: 0; right: 0; display: flex; align-items: center;
+  justify-content: space-between; gap: 12px; padding: 14px 18px;
+}
+.cam-arriba {
+  top: 0; padding-top: max(14px, env(safe-area-inset-top));
+  background: linear-gradient(rgba(0,0,0,.6), transparent);
+}
+.cam-abajo {
+  bottom: 0; padding-bottom: max(26px, env(safe-area-inset-bottom));
+  background: linear-gradient(transparent, rgba(0,0,0,.7));
+}
+.cam-carpeta { flex: 1; text-align: center; font-weight: 700; font-size: 1rem; text-shadow: 0 1px 3px #000; }
+.cam-btn {
+  width: 48px; height: 48px; border-radius: 50%; border: 0; font-size: 1.3rem;
+  background: rgba(0,0,0,.45); color: #fff; cursor: pointer;
+}
+.cam-btn.activo { background: #ffd54f; color: #000; }
+.cam-disparador {
+  width: 78px; height: 78px; border-radius: 50%; border: 5px solid #fff;
+  background: rgba(255,255,255,.35); cursor: pointer; flex: none;
+}
+.cam-disparador:active { background: #fff; transform: scale(.94); }
+.cam-ultima {
+  width: 56px; height: 56px; border-radius: 10px; object-fit: cover;
+  border: 2px solid #fff; background: rgba(255,255,255,.15); flex: none;
+}
+.cam-ultima:not([src]) { visibility: hidden; }
+.cam-contador { width: 90px; font-size: .85rem; text-align: right; text-shadow: 0 1px 3px #000; }

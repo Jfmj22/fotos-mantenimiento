@@ -1,11 +1,11 @@
 // Service worker: guarda la app para que abra rápido.
 // Primero intenta la red (para recibir actualizaciones) y si no hay
 // conexión usa la copia guardada. Las llamadas a Google no se guardan.
-const CACHE = 'fotos-mtto-v3';
+const CACHE = 'fotos-mtto-v4';
 const ARCHIVOS = [
   './', 'index.html', 'css/estilos.css', 'manifest.json',
   'js/app.js', 'js/api.js', 'js/config.js', 'js/pin.js', 'js/util.js',
-  'js/subir.js', 'js/descargar.js', 'icons/icon-192.png',
+  'js/subir.js', 'js/descargar.js', 'js/camara.js', 'icons/icon-192.png',
 ];
 
 self.addEventListener('install', (e) => {

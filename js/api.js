@@ -29,23 +29,32 @@ export async function llamar(accion, datos = {}, pin = obtenerPin()) {
   return revisar(await r.json());
 }
 
-// Igual que llamar(), pero con progreso de envío (para fotos grandes).
-export function llamarConProgreso(accion, datos, alProgreso) {
-  return new Promise((resolve, reject) => {
-    if (!SCRIPT_URL) return reject(new Error('Falta configurar SCRIPT_URL'));
-    const xhr = new XMLHttpRequest();
-    xhr.open('POST', SCRIPT_URL);
-    xhr.setRequestHeader('Content-Type', 'text/plain;charset=utf-8');
-    xhr.timeout = 5 * 60 * 1000;
-    xhr.upload.onprogress = (e) => { if (e.lengthComputable) alProgreso(e.loaded / e.total); };
-    xhr.onload = () => {
-      try { resolve(revisar(JSON.parse(xhr.responseText))); }
-      catch (err) { reject(err instanceof SyntaxError ? new Error('Respuesta inválida') : err); }
-    };
-    xhr.onerror = () => reject(new Error('Sin conexión'));
-    xhr.ontimeout = () => reject(new Error('Tiempo agotado'));
-    xhr.send(JSON.stringify({ accion, pin: obtenerPin(), ...datos }));
-  });
+// Para subir fotos. OJO: no se puede medir el progreso de envío con
+// XMLHttpRequest (upload.onprogress) porque eso obliga al navegador a
+// enviar una consulta previa (OPTIONS) que Google Apps Script no responde
+// y la subida falla. Por eso se usa fetch y una barra "en curso".
+export async function llamarConProgreso(accion, datos, alProgreso) {
+  alProgreso(0.15);
+  const control = new AbortController();
+  const limite = setTimeout(() => control.abort(), 5 * 60 * 1000);
+  try {
+    if (!SCRIPT_URL) throw new Error('Falta configurar SCRIPT_URL');
+    const r = await fetch(SCRIPT_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ accion, pin: obtenerPin(), ...datos }),
+      signal: control.signal,
+    });
+    alProgreso(0.9);
+    if (!r.ok) throw new Error('Servidor respondió ' + r.status);
+    return revisar(await r.json());
+  } catch (err) {
+    if (err.name === 'AbortError') throw new Error('Tiempo agotado');
+    if (err instanceof TypeError) throw new Error('Sin conexión');
+    throw err;
+  } finally {
+    clearTimeout(limite);
+  }
 }
 
 // Convierte un archivo a base64 (sin el prefijo "data:...").

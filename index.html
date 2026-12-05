@@ -63,16 +63,11 @@
           <label class="btn">🖼️ Galería
             <input id="in-galeria" type="file" accept="image/*" multiple hidden>
           </label>
-          <label class="btn">📸 Cámara
-            <input id="in-camara" type="file" accept="image/*" capture="environment" hidden>
-          </label>
-          <!-- Sin "accept": Android muestra el selector completo, donde se puede
-               escoger la app Galería del teléfono (fotos agrupadas por día). -->
-          <label class="btn">📂 Otra app
-            <input id="in-otra" type="file" multiple hidden>
-          </label>
+          <button id="btn-camara" type="button" class="btn">📸 Cámara</button>
+          <!-- Respaldo si el navegador no permite la cámara dentro de la app -->
+          <input id="in-camara" type="file" accept="image/*" capture="environment" hidden>
         </div>
-        <p class="ayuda">💡 Para muchas fotos: abre la Galería del teléfono, marca las fotos y toca <b>Compartir → Fotos Mtto</b>.</p>
+        <p class="ayuda">💡 <b>📸 Cámara</b> sube cada foto que tomes directo a la carpeta. Para fotos que ya tienes: en la Galería del teléfono márcalas y toca <b>Compartir → Fotos Mtto</b>.</p>
         <p id="resumen-cola" class="ayuda">No hay fotos seleccionadas.</p>
         <ul id="cola" class="cola"></ul>
         <div class="fila acciones">
@@ -134,6 +129,22 @@
       </div>
     </section>
   </main>
+
+  <!-- Cámara dentro de la app: cada foto se sube sola a la carpeta -->
+  <div id="camara" class="camara oculto">
+    <video id="cam-video" playsinline autoplay muted></video>
+    <div id="cam-flash" class="cam-flash"></div>
+    <div class="cam-arriba">
+      <button id="cam-cerrar" class="cam-btn" aria-label="Cerrar">✕</button>
+      <span id="cam-carpeta" class="cam-carpeta"></span>
+      <button id="cam-linterna" class="cam-btn oculto" aria-label="Linterna">🔦</button>
+    </div>
+    <div class="cam-abajo">
+      <img id="cam-ultima" class="cam-ultima" alt="">
+      <button id="cam-disparar" class="cam-disparador" aria-label="Tomar foto"></button>
+      <span id="cam-contador" class="cam-contador">0 fotos</span>
+    </div>
+  </div>
 
   <div id="aviso" class="aviso oculto"></div>
 

@@ -2,6 +2,7 @@
 import { llamar, llamarConProgreso, aBase64 } from './api.js';
 import { SUBIDAS_SIMULTANEAS, REINTENTOS } from './config.js';
 import { $, fechaHoy, tamanoLegible, escapar, aviso, enParalelo } from './util.js';
+import { camaraDisponible, abrirCamara, iniciarCamara } from './camara.js';
 
 const CLAVE_RECIENTES = 'fm_recientes';
 let cola = [];        // { id, archivo, nombre, estado, progreso, error }
@@ -115,6 +116,9 @@ function pintarItem(c) {
 }
 
 function actualizarResumen() {
+  const okCam = cola.filter((c) => c.estado === 'ok').length;
+  const errCam = cola.filter((c) => c.estado === 'error').length;
+  $('#cam-contador').textContent = `${cola.length} fotos · ${okCam} subidas` + (errCam ? ` · ${errCam} ❌` : '');
   if (!cola.length) return ($('#resumen-cola').textContent = 'No hay fotos seleccionadas.');
   const ok = cola.filter((c) => c.estado === 'ok').length;
   const err = cola.filter((c) => c.estado === 'error').length;
@@ -165,8 +169,7 @@ async function subirUna(c, carpeta) {
 async function subirPendientes() {
   const carpeta = carpetaFinal();
   if (!carpeta || subiendo) return;
-  const pendientes = cola.filter((c) => c.estado === 'espera');
-  if (!pendientes.length) return;
+  if (!cola.some((c) => c.estado === 'espera')) return;
 
   subiendo = true;
   pintarCola();
@@ -176,14 +179,35 @@ async function subirPendientes() {
   let bloqueo = null;
   try { bloqueo = await navigator.wakeLock?.request('screen'); } catch { }
 
-  await enParalelo(pendientes, SUBIDAS_SIMULTANEAS, (c) => subirUna(c, carpeta));
+  // Se repite mientras haya fotos nuevas (la cámara sigue agregando).
+  let pendientes;
+  while ((pendientes = cola.filter((c) => c.estado === 'espera')).length) {
+    await enParalelo(pendientes, SUBIDAS_SIMULTANEAS, (c) => subirUna(c, carpeta));
+  }
 
   try { await bloqueo?.release(); } catch { }
   subiendo = false;
   pintarCola();
 
+  if (!$('#camara').classList.contains('oculto')) return; // en cámara no se interrumpe
   const fallidas = cola.filter((c) => c.estado === 'error').length;
   aviso(fallidas ? `Terminó con ${fallidas} fallidas. Toca "Reintentar".` : '✅ Todas las fotos se subieron', 5000);
+}
+
+/* ---------- Cámara dentro de la app ---------- */
+
+async function usarCamara() {
+  const carpeta = carpetaFinal();
+  if (!carpeta) return aviso('Primero escribe el nombre del grupo o escoge la carpeta');
+  if (!camaraDisponible()) return $('#in-camara').click();
+  try {
+    await abrirCamara(carpeta, (archivo) => {
+      agregar([archivo], false);
+      subirPendientes();
+    });
+  } catch (err) {
+    aviso(err.message, 5000);
+  }
 }
 
 /* ---------- Fotos compartidas desde otras apps (WhatsApp) ---------- */
@@ -232,13 +256,8 @@ export function iniciarSubir() {
 
   $('#in-galeria').addEventListener('change', (e) => { agregar(e.target.files, false); e.target.value = ''; });
   $('#in-camara').addEventListener('change', (e) => { agregar(e.target.files, true); e.target.value = ''; });
-  $('#in-otra').addEventListener('change', (e) => {
-    const n = e.target.files.length;
-    const antes = cola.length;
-    agregar(e.target.files, false);
-    if (n && cola.length - antes < n) aviso('Se omitieron archivos que no son fotos o que ya estaban');
-    e.target.value = '';
-  });
+  $('#btn-camara').addEventListener('click', usarCamara);
+  iniciarCamara();
 
   $('#cola').addEventListener('click', (e) => {
     if (!e.target.classList.contains('quitar')) return;

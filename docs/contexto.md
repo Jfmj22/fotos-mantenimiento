@@ -8,7 +8,8 @@ App web (PWA) de Jhon Faver Mendoza Javela para reemplazar WhatsApp al pasar las
 - **Celular:** se escribe el nombre del grupo, se escogen fotos (galería o cámara) y se suben en **calidad original** a Google Drive, en la carpeta `AAAA-MM-DD Nombre del grupo`.
 - **Cualquier PC:** se abre un enlace, se pone el PIN y se descargan las fotos (ZIP o sueltas) sin entrar a Google.
 - Las fotos **se guardan siempre** (no se borran solas).
-- Botones para escoger fotos: **Galería** (selector de fotos de Android), **Cámara** y **Otra app** (input sin `accept`: abre el selector completo para escoger la app Galería del teléfono, con fotos por día). Lo más cómodo para muchas fotos: Galería del teléfono → marcar → *Compartir → Fotos Mtto*.
+- Botones para escoger fotos: **Galería** (selector de fotos de Android) y **📸 Cámara**: cámara **dentro de la app** (getUserMedia + ImageCapture a resolución completa, linterna si el celular la tiene). Cada foto que se toma se sube sola a la carpeta escogida. Esas fotos **no** quedan en la galería del teléfono, solo en Drive. Si el navegador no deja usar la cámara, se usa el input `capture` de respaldo.
+- Para fotos que ya están en el celular (muchas, por día): Galería del teléfono → marcar → *Compartir → Fotos Mtto*. El botón "Otra app" se probó y se quitó: en el Xiaomi del usuario no abría la Galería.
 - Se puede subir a una **carpeta nueva** (fecha + nombre) o a una **carpeta existente** (lista con buscador).
 - **Compartir desde WhatsApp:** con la app instalada (Android/Chrome), *Compartir → Fotos Mtto* abre la app con las fotos en la cola (Web Share Target).
 - **Compañeros:** con un PIN de compañeros (opcional, se configura en Ajustes) solo pueden **subir**; no ven Descargar, Ajustes ni carpetas existentes.
@@ -28,10 +29,11 @@ App web (PWA) de Jhon Faver Mendoza Javela para reemplazar WhatsApp al pasar las
 | `css/estilos.css` | Estilos. En celular (≤700 px): menú inferior con íconos, botones grandes, botones de subir fijos |
 | `js/config.js` | `SCRIPT_URL`, subidas simultáneas (2), reintentos (3) |
 | `js/app.js` | Arranque, PIN y rol, menú, vistas, PIN de compañeros, fotos compartidas |
-| `js/api.js` | `llamar()`, `llamarConProgreso()` (XHR con progreso), base64 |
+| `js/api.js` | `llamar()`, `llamarConProgreso()` (fetch; **no usar XHR con upload.onprogress**: provoca un preflight OPTIONS que Apps Script no responde y la subida falla), base64 |
 | `js/pin.js` | Guarda PIN y rol (localStorage si "Recordar", si no sessionStorage) |
 | `js/util.js` | Utilidades: fecha, avisos, descarga de blobs, `enParalelo` |
 | `js/subir.js` | Carpeta nueva/existente, cola, reintentos, recientes, wake lock, `recibirCompartidos()` |
+| `js/camara.js` | Cámara en pantalla completa: disparador, linterna, miniatura de la última foto |
 | `js/descargar.js` | Lista de carpetas, miniaturas, descarga ZIP (JSZip por CDN) |
 | `sw.js` / `manifest.json` / `icons/` | PWA (instalable, primero la red) y recepción de fotos compartidas |
 | `apps-script/Codigo.gs` | Servidor en Google (copiar y pegar en script.google.com) |
@@ -60,6 +62,7 @@ App web (PWA) de Jhon Faver Mendoza Javela para reemplazar WhatsApp al pasar las
 - [ ] Versión nativa Android con acceso por IP local.
 
 ## Historial
+- 2026-12-05 — Arreglo: las subidas fallaban en Google por el preflight de XHR; ahora usan fetch. Cámara dentro de la app con subida automática. Se quitó "Otra app".
 - 2026-12-05 — Diseño tipo app en celular (menú abajo, todo más grande) y aviso de "Sitio de escritorio".
 - 2026-12-05 — Botón "Otra app" (Galería del teléfono) y consejo de compartir desde la Galería.
 - 2026-12-05 — v1: además, compartir desde WhatsApp, carpeta existente y PIN de compañeros (solo subir).
