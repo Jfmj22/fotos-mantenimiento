@@ -4,7 +4,7 @@
 import { llamar } from './api.js';
 import { icono } from './iconos.js';
 import { $, escapar, fechaHoy, partirNombre, abrirModal, cerrarModal, aviso } from './util.js';
-import { periodoActual, periodosCercanos, periodoDeFecha, infoPeriodo, COMPANEROS } from './periodos.js';
+import { periodoActual, periodosCercanos, periodoDeFecha, infoPeriodo, COMPANEROS, PAPELERA } from './periodos.js';
 import { descargarFotos } from './descargar.js';
 
 let datos = null;              // { periodos: [{id,nombre}], carpetas: [{id,nombre,periodo,fecha}] }
@@ -41,7 +41,7 @@ async function crear(sector, periodo, fecha) {
 // Periodos de meses (cercanos + los que ya tienen carpetas), luego
 // "Subidas de compañeros" y "Sin periodo" si existen.
 function periodosDeMes() {
-  const existentes = (datos?.periodos || []).map((p) => p.nombre).filter((n) => n !== COMPANEROS);
+  const existentes = (datos?.periodos || []).map((p) => p.nombre).filter((n) => n !== COMPANEROS && n !== PAPELERA);
   return [...new Set([...periodosCercanos(), ...existentes])].sort((a, b) => b.localeCompare(a));
 }
 
@@ -50,6 +50,7 @@ function listaPeriodos() {
   // Las subidas de compañeros van primero para verlas apenas lleguen.
   if (datos?.carpetas.some((c) => c.periodo === COMPANEROS)) lista.unshift(COMPANEROS);
   if (datos?.carpetas.some((c) => c.periodo === OTRAS)) lista.push(OTRAS);
+  if (datos?.carpetas.some((c) => c.periodo === PAPELERA)) lista.push(PAPELERA);
   return lista;
 }
 
@@ -61,7 +62,8 @@ function pintarPeriodos() {
     let tipo = i.tipo;
     if (p === OTRAS) { corto = 'Otras'; tipo = 'Sin periodo'; }
     if (p === COMPANEROS) { corto = 'Compañeros'; tipo = 'Subidas'; }
-    return `<button class="periodo-chip ${p === periodoSel ? 'activo' : ''} ${p === COMPANEROS ? 'chip-companeros' : ''}" data-p="${escapar(p)}">
+    if (p === PAPELERA) { corto = 'Eliminadas'; tipo = 'Papelera'; }
+    return `<button class="periodo-chip ${p === periodoSel ? 'activo' : ''} ${p === COMPANEROS ? 'chip-companeros' : ''} ${p === PAPELERA ? 'chip-papelera' : ''}" data-p="${escapar(p)}">
       <small>${escapar(corto)}${n ? ` · ${n}` : ''}</small><b>${escapar(tipo)}</b></button>`;
   }).join('');
   const cont = $('#periodos');
@@ -71,7 +73,7 @@ function pintarPeriodos() {
   const n = datos ? datos.carpetas.filter((c) => c.periodo === periodoSel).length : 0;
   $('#periodo-info').innerHTML = `
     <div class="periodo-texto">
-      <span class="periodo-etiqueta ${periodoSel === COMPANEROS ? 'companeros' : i.tipo.startsWith('Alturas') ? 'alturas' : 'suelo'}">${escapar(i.tipo || 'Otras')}</span>
+      <span class="periodo-etiqueta ${periodoSel === PAPELERA ? 'papelera' : periodoSel === COMPANEROS ? 'companeros' : i.tipo.startsWith('Alturas') ? 'alturas' : 'suelo'}">${escapar(i.tipo || 'Otras')}</span>
       <b>${escapar(i.mes)}</b>
       <small>${escapar(i.detalle)}${datos ? ` · ${n} ${n === 1 ? 'carpeta' : 'carpetas'}` : ''}</small>
     </div>
@@ -82,7 +84,11 @@ function pintarPeriodos() {
 
 function filaCarpeta(c, conPeriodo = false) {
   const { titulo, fecha } = partirNombre(c.nombre);
-  const sub = conPeriodo && c.periodo ? `${fecha} · ${infoPeriodo(c.periodo).tipo}` : (fecha || c.nombre);
+  let sub = conPeriodo && c.periodo ? `${fecha} · ${infoPeriodo(c.periodo).tipo}` : (fecha || c.nombre);
+  if (c.periodo === PAPELERA) {
+    const origen = c.nombre.split('/').slice(1, -1)[0];
+    sub = [fecha, origen ? `de ${infoPeriodo(origen).mes} · ${infoPeriodo(origen).tipo}` : ''].filter(Boolean).join(' · ');
+  }
   return `<li><button class="fila-carpeta" data-id="${c.id}">
       <span class="fila-ico">${icono('carpeta')}</span>
       <span class="fila-texto"><b>${escapar(titulo)}</b><small>${escapar(sub)}</small></span>
@@ -93,6 +99,7 @@ function filaCarpeta(c, conPeriodo = false) {
 function pintarLista() {
   const cont = $('#lista-carpetas');
   pintarPeriodos();
+  $('#btn-nueva').classList.toggle('oculto', periodoSel === PAPELERA);
   if (!datos) return;
   const f = $('#buscar').value.trim().toLowerCase();
   // Con búsqueda se busca en todos los periodos; sin búsqueda, solo en el escogido.
@@ -102,6 +109,7 @@ function pintarLista() {
   if (!lista.length) {
     cont.innerHTML = `<li class="vacio">${icono('carpeta')}<p>${f
       ? 'No hay carpetas con ese nombre'
+      : periodoSel === PAPELERA ? '<b>La papelera está vacía</b>'
       : '<b>Sin carpetas en este periodo</b><br>Toca <b>Nueva carpeta</b> al llegar al sector.'}</p></li>`;
     return;
   }
@@ -183,7 +191,7 @@ export function pedirNuevaCarpeta(callback) {
   // Fecha: hoy por defecto (se puede cambiar si el mantenimiento fue otro día).
   $('#fecha-nueva').value = fechaHoy();
   $('#fecha-nueva').max = fechaHoy();
-  periodoNueva = periodoSel && periodoSel !== COMPANEROS ? periodoSel : periodoActual();
+  periodoNueva = periodoSel && periodoSel !== COMPANEROS && periodoSel !== PAPELERA ? periodoSel : periodoActual();
   if (periodoNueva === periodoActual()) periodoNueva = periodoDeFecha(fechaHoy());
   $('#nombre-nueva').value = '';
   $('#recientes').innerHTML = recientes().map((n) => `<button type="button" class="chip">${escapar(n)}</button>`).join('');
@@ -244,7 +252,8 @@ export function elegirCarpeta(titulo) {
     try {
       const cs = await obtenerCarpetas();
       // Primero las del periodo actual, luego las demás.
-      const orden = [...cs.filter((c) => c.periodo === periodoActual()), ...cs.filter((c) => c.periodo !== periodoActual())];
+      const vivas = cs.filter((c) => c.periodo !== PAPELERA);
+      const orden = [...vivas.filter((c) => c.periodo === periodoActual()), ...vivas.filter((c) => c.periodo !== periodoActual())];
       lista.innerHTML = orden.slice(0, 40).map((c) => filaCarpeta(c, true)).join('') || '<li class="ayuda">Aún no hay carpetas.</li>';
     } catch (err) {
       lista.innerHTML = `<li class="vacio error">${escapar(err.message)}</li>`;

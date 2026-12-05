@@ -23,12 +23,17 @@ const SOLO_COMPANEROS = ['ping', 'subir', 'leerConfig'];
 // moverlas a la carpeta correcta).
 const CARPETA_COMPANEROS = 'Subidas de compañeros';
 
+// Papelera de la app: las fotos eliminadas van a "Papelera/<ruta original>"
+// y se borran solas después de estos días.
+const CARPETA_PAPELERA = 'Papelera';
+const DIAS_PAPELERA = 30;
+
 const props = PropertiesService.getScriptProperties();
 
 /* ---------- Entrada ---------- */
 
 function doGet() {
-  return json_({ ok: true, app: 'fotos-mantenimiento', version: 7 });
+  return json_({ ok: true, app: 'fotos-mantenimiento', version: 8 });
 }
 
 function doPost(e) {
@@ -49,6 +54,8 @@ function doPost(e) {
       pinCompaneros: pinCompaneros_,
       moverArchivos: moverArchivos_,
       eliminarArchivos: eliminarArchivos_,
+      restaurarArchivos: restaurarArchivos_,
+      eliminarDefinitivo: eliminarDefinitivo_,
       leerConfig: leerConfig_,
       guardarConfig: guardarConfig_,
     };
@@ -211,12 +218,30 @@ function editarCarpeta_(req) {
 // cada carpeta es su ruta: "2026-12 · Alturas/2026-12-05 Galería 3".
 // Las carpetas sueltas (de antes de los periodos) quedan sin periodo.
 function listarCarpetas_() {
+  try { purgarPapelera_(); } catch (e) { /* no detiene el listado */ }
   const periodos = [];
   const lista = [];
   const it = raiz_().getFolders();
   while (it.hasNext()) {
     const f = it.next();
     const nombre = f.getName();
+    if (nombre === CARPETA_PAPELERA) {
+      // Papelera/Periodo/Carpeta  (o Papelera/CarpetaSuelta)
+      const nivel1 = f.getFolders();
+      while (nivel1.hasNext()) {
+        const a = nivel1.next();
+        if (ES_PERIODO.test(a.getName()) || a.getName() === CARPETA_COMPANEROS) {
+          const nivel2 = a.getFolders();
+          while (nivel2.hasNext()) {
+            const b = nivel2.next();
+            lista.push({ id: b.getId(), nombre: CARPETA_PAPELERA + '/' + a.getName() + '/' + b.getName(), periodo: CARPETA_PAPELERA, fecha: b.getDateCreated().getTime() });
+          }
+        } else {
+          lista.push({ id: a.getId(), nombre: CARPETA_PAPELERA + '/' + a.getName(), periodo: CARPETA_PAPELERA, fecha: a.getDateCreated().getTime() });
+        }
+      }
+      continue;
+    }
     if (ES_PERIODO.test(nombre) || nombre === CARPETA_COMPANEROS) {
       periodos.push({ id: f.getId(), nombre });
       const hijas = f.getFolders();
@@ -274,7 +299,8 @@ function listarArchivos_(req) {
     lista.push({ id: f.getId(), nombre: f.getName(), tamano: f.getSize(), tipo: f.getMimeType() });
   }
   lista.sort((a, b) => a.nombre.localeCompare(b.nombre));
-  return { nombre: rutaDe_(carpeta), archivos: lista };
+  const ruta = rutaPapelera_(carpeta);
+  return { nombre: ruta.indexOf(CARPETA_PAPELERA + '/') === 0 ? ruta : rutaDe_(carpeta), archivos: lista };
 }
 
 function miniatura_(req) {
@@ -342,16 +368,127 @@ function moverArchivos_(req) {
   return { movidas, destinoId: destino.getId() };
 }
 
-// Manda fotos a la papelera de Google Drive (se pueden recuperar 30 días).
+// Revisa que la foto esté en la carpeta indicada (rápido: una sola consulta
+// por foto) o, si no se indica carpeta, dentro de la principal.
+function fotoDe_(id, carpetaId) {
+  const f = DriveApp.getFileById(id);
+  if (carpetaId) {
+    const padres = f.getParents();
+    while (padres.hasNext()) if (padres.next().getId() === carpetaId) return f;
+    throw new Error('La foto no está en esa carpeta');
+  }
+  dentroDeRaiz_(f);
+  return f;
+}
+
+// "Eliminar": mueve las fotos a Papelera/<ruta original> y anota la fecha.
+// Con la versión vieja de la app (sin ruta), van a la papelera de Drive.
 function eliminarArchivos_(req) {
+  let destino = null;
+  if (req.carpetaId) {
+    const origen = DriveApp.getFolderById(req.carpetaId);
+    dentroDeRaiz_(origen);
+    const ruta = rutaDe_(origen);
+    destino = ruta.indexOf(CARPETA_PAPELERA + '/') === 0 ? null : carpetaRuta_(CARPETA_PAPELERA + '/' + ruta).carpeta;
+  }
   let borradas = 0;
   (req.ids || []).forEach((id) => {
-    const f = DriveApp.getFileById(id);
-    dentroDeRaiz_(f);
-    f.setTrashed(true);
+    const f = fotoDe_(id, req.carpetaId);
+    if (destino) {
+      f.setDescription(JSON.stringify({ borrado: Date.now() }));
+      f.moveTo(destino);
+    } else {
+      f.setTrashed(true);
+    }
     borradas++;
   });
+  return { borradas, papelera: !!destino };
+}
+
+// Devuelve fotos de la papelera a su carpeta original (se crea si ya no existe).
+function restaurarArchivos_(req) {
+  const origen = DriveApp.getFolderById(req.carpetaId);
+  dentroDeRaiz_(origen);
+  const ruta = rutaPapelera_(origen);
+  if (ruta.indexOf(CARPETA_PAPELERA + '/') !== 0) throw new Error('Esa carpeta no está en la papelera');
+  const original = ruta.slice(CARPETA_PAPELERA.length + 1);
+  const destino = carpetaRuta_(original);
+  let restauradas = 0;
+  (req.ids || []).forEach((id) => {
+    const f = fotoDe_(id, req.carpetaId);
+    f.setDescription('');
+    f.moveTo(destino.carpeta);
+    restauradas++;
+  });
+  borrarSiVacia_(origen);
+  return { restauradas, destinoId: destino.carpeta.getId(), destino: destino.ruta };
+}
+
+// Borrar ya (a la papelera de Google Drive, que también guarda 30 días).
+function eliminarDefinitivo_(req) {
+  let borradas = 0;
+  (req.ids || []).forEach((id) => { fotoDe_(id, req.carpetaId).setTrashed(true); borradas++; });
+  if (req.carpetaId) borrarSiVacia_(DriveApp.getFolderById(req.carpetaId));
   return { borradas };
+}
+
+// Ruta completa dentro de la principal (sirve para la papelera, que tiene
+// un nivel más: Papelera/Periodo/Carpeta).
+function rutaPapelera_(carpeta) {
+  const raizId = raiz_().getId();
+  const partes = [carpeta.getName()];
+  let actual = carpeta;
+  for (let i = 0; i < 4; i++) {
+    const padres = actual.getParents();
+    if (!padres.hasNext()) break;
+    actual = padres.next();
+    if (actual.getId() === raizId) break;
+    partes.unshift(actual.getName());
+  }
+  return partes.join('/');
+}
+
+// Quita carpetas vacías de la papelera (y sus padres vacíos dentro de ella).
+function borrarSiVacia_(carpeta) {
+  const raizId = raiz_().getId();
+  let actual = carpeta;
+  for (let i = 0; i < 3; i++) {
+    if (actual.getId() === raizId || actual.getName() === CARPETA_PAPELERA) return;
+    if (actual.getFiles().hasNext() || actual.getFolders().hasNext()) return;
+    const padres = actual.getParents();
+    const padre = padres.hasNext() ? padres.next() : null;
+    if (rutaPapelera_(actual).indexOf(CARPETA_PAPELERA + '/') !== 0) return;
+    actual.setTrashed(true);
+    if (!padre) return;
+    actual = padre;
+  }
+}
+
+// Vacía lo que lleve más de DIAS_PAPELERA en la papelera. Se ejecuta solo,
+// como máximo una vez cada 12 horas, al listar carpetas.
+function purgarPapelera_() {
+  const ultima = Number(props.getProperty('ULTIMA_PURGA') || 0);
+  if (Date.now() - ultima < 12 * 3600 * 1000) return;
+  props.setProperty('ULTIMA_PURGA', String(Date.now()));
+  const it = raiz_().getFoldersByName(CARPETA_PAPELERA);
+  if (!it.hasNext()) return;
+  const limite = Date.now() - DIAS_PAPELERA * 24 * 3600 * 1000;
+  const revisar = (carpeta) => {
+    const fs = carpeta.getFiles();
+    while (fs.hasNext()) {
+      const f = fs.next();
+      let fecha = 0;
+      try { fecha = JSON.parse(f.getDescription() || '{}').borrado || 0; } catch (e) { fecha = 0; }
+      if (!fecha) fecha = f.getLastUpdated().getTime();
+      if (fecha < limite) f.setTrashed(true);
+    }
+    const hijas = carpeta.getFolders();
+    const lista = [];
+    while (hijas.hasNext()) lista.push(hijas.next());
+    lista.forEach(revisar);
+    if (carpeta.getName() !== CARPETA_PAPELERA && !carpeta.getFiles().hasNext() && !carpeta.getFolders().hasNext()) carpeta.setTrashed(true);
+  };
+  revisar(it.next());
 }
 
 // Ajustes compartidos entre equipos (botones de equipos de la cámara).

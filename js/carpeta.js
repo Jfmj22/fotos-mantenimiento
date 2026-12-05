@@ -8,6 +8,7 @@ import { agregarFotos, itemsDe, resumen, reintentar, suscribir } from './cola.js
 import { camaraDisponible, abrirCamara } from './camara.js';
 import { descargarFotos, bajarUna } from './descargar.js';
 import { obtenerCarpetas, buscarCarpeta, elegirCarpeta, olvidarCarpetas, pedirEditarCarpeta } from './carpetas.js';
+import { PAPELERA, DIAS_PAPELERA } from './periodos.js';
 import { equiposDe, infoPeriodo } from './periodos.js';
 
 let actual = null;          // { id, nombre }
@@ -45,8 +46,28 @@ export async function abrirCarpeta(id) {
 
 export function carpetaActual() { return actual; }
 
+const esPapelera = () => !!actual?.nombre?.startsWith(PAPELERA + '/');
+
+// En la papelera: sin cámara ni galería; se restaura o se borra definitivo.
+function aplicarModo() {
+  const pap = esPapelera();
+  document.body.classList.toggle('en-papelera', pap);
+  if (!seleccion) {
+    $('#acciones-normal').classList.toggle('oculto', pap);
+    $('#acciones-papelera').classList.toggle('oculto', !pap);
+  }
+  $('#btn-editar-carpeta').classList.toggle('oculto', pap || !!seleccion);
+}
+
 function pintarCabecera() {
   if (seleccion) return actualizarSeleccion();   // en selección la barra muestra el conteo
+  aplicarModo();
+  if (esPapelera()) {
+    const { titulo } = partirNombre(actual.nombre);
+    $('#carpeta-titulo').textContent = titulo;
+    $('#carpeta-sub').textContent = `En la papelera · ${archivos.length} ${archivos.length === 1 ? 'foto' : 'fotos'} · se borran a los ${DIAS_PAPELERA} días`;
+    return;
+  }
   const { titulo, fecha } = partirNombre(actual.nombre || 'Carpeta');
   $('#carpeta-titulo').textContent = titulo;
   const ruta = (actual.nombre || '').split('/');
@@ -161,6 +182,7 @@ function alCambiarCola() {
 function entrarSeleccion(idInicial) {
   seleccion = new Set(idInicial ? [idInicial] : []);
   $('#acciones-normal').classList.add('oculto');
+  $('#acciones-papelera').classList.add('oculto');
   $('#acciones-seleccion').classList.remove('oculto');
   ['#btn-volver', '#btn-seleccionar', '#btn-editar-carpeta'].forEach((x) => $(x).classList.add('oculto'));
   ['#btn-cancelar-sel', '#btn-todas'].forEach((x) => $(x).classList.remove('oculto'));
@@ -171,7 +193,8 @@ function entrarSeleccion(idInicial) {
 
 function salirSeleccion() {
   seleccion = null;
-  $('#acciones-normal').classList.remove('oculto');
+  $('#acciones-normal').classList.toggle('oculto', esPapelera());
+  $('#acciones-papelera').classList.toggle('oculto', !esPapelera());
   $('#acciones-seleccion').classList.add('oculto');
   ['#btn-volver', '#btn-seleccionar', '#btn-editar-carpeta'].forEach((x) => $(x).classList.remove('oculto'));
   ['#btn-cancelar-sel', '#btn-todas'].forEach((x) => $(x).classList.add('oculto'));
@@ -181,9 +204,11 @@ function salirSeleccion() {
 
 function actualizarSeleccion() {
   const n = seleccion?.size || 0;
-  ['#btn-compartir-sel', '#btn-mover-sel', '#btn-bajar-sel', '#btn-borrar-sel'].forEach((x) => ($(x).disabled = !n));
+  ['#btn-restaurar-sel', '#btn-compartir-sel', '#btn-mover-sel', '#btn-bajar-sel', '#btn-borrar-sel'].forEach((x) => ($(x).disabled = !n));
+  $('#btn-borrar-sel span').textContent = esPapelera() ? 'Borrar' : 'Eliminar';
   $('#carpeta-titulo').textContent = n ? `${n} ${n === 1 ? 'seleccionada' : 'seleccionadas'}` : 'Toca las fotos';
-  $('#carpeta-sub').textContent = n ? 'Compartir, mover, descargar o eliminar' : 'para seleccionarlas';
+  $('#carpeta-sub').textContent = !n ? 'para seleccionarlas'
+    : esPapelera() ? 'Restaurar, descargar o borrar definitivamente' : 'Compartir, mover, descargar o eliminar';
 }
 
 function alternar(id) {
@@ -249,28 +274,99 @@ async function moverSeleccion() {
   } catch (err) { aviso(err.message, 5000); }
 }
 
-// Eliminar fotos: van a la papelera de Google Drive (30 días para recuperar).
-// Si el script aún no tiene "eliminarArchivos" (versión vieja), se mueven a
-// una carpeta "Papelera" dentro de Fotos Mantenimiento.
-async function eliminar(ids) {
+// Eliminar: las fotos desaparecen AL INSTANTE de la grilla y se mandan a la
+// Papelera de la app por detrás (lotes de 15, tres a la vez). Si alguna
+// falla, vuelve a aparecer. Con "Deshacer" se restauran.
+// En la papelera, "Borrar" es definitivo (pide confirmación).
+function partir(lista, n) {
+  const lotes = [];
+  for (let i = 0; i < lista.length; i += n) lotes.push(lista.slice(i, i + n));
+  return lotes;
+}
+
+async function eliminar(ids, alEmpezar) {
   if (!ids.length) return false;
-  const texto = ids.length === 1 ? '¿Eliminar esta foto?' : `¿Eliminar ${ids.length} fotos?`;
-  if (!confirm(`${texto}\n\nQuedan en la papelera de Google Drive por 30 días.`)) return false;
-  aviso('Eliminando…', 60000);
-  try {
+  const definitivo = esPapelera();
+  if (definitivo) {
+    const t = ids.length === 1 ? '¿Borrar definitivamente esta foto?' : `¿Borrar definitivamente ${ids.length} fotos?`;
+    if (!confirm(`${t}\n\nYa no se podrán restaurar desde la app.`)) return false;
+  }
+  alEmpezar?.();   // p. ej. salir de la selección o cerrar el visor, ya mismo
+  const carpeta = { ...actual };
+  const quitadas = archivos.filter((a) => ids.includes(a.id));
+  archivos = archivos.filter((a) => !ids.includes(a.id));
+  pintarCabecera();
+  pintar();
+
+  const texto = definitivo
+    ? `${ids.length} ${ids.length === 1 ? 'foto borrada' : 'fotos borradas'}`
+    : `${ids.length} ${ids.length === 1 ? 'foto' : 'fotos'} a la papelera`;
+  let deshacer = false;
+  aviso(texto, 6000, definitivo ? null : { texto: 'Deshacer', fn: () => { deshacer = true; } });
+
+  const fallidas = [];
+  await enParalelo(partir(ids, 15), 3, async (lote) => {
     try {
-      await llamar('eliminarArchivos', { ids });
-    } catch (err) {
-      if (!/Acción desconocida/.test(err.message)) throw err;
-      await llamar('moverArchivos', { ids, destino: 'Papelera' });
-    }
-    archivos = archivos.filter((a) => !ids.includes(a.id));
-    ids.forEach((id) => miniaturas.delete(id));
-    pintarCabecera();
-    pintar();
-    aviso(ids.length === 1 ? 'Foto eliminada' : `${ids.length} fotos eliminadas`, 3000);
-    return true;
-  } catch (err) { aviso(err.message, 5000); return false; }
+      await llamar(definitivo ? 'eliminarDefinitivo' : 'eliminarArchivos', { ids: lote, carpetaId: carpeta.id });
+    } catch { fallidas.push(...lote); }
+  });
+  olvidarCarpetas();
+
+  if (fallidas.length) {
+    devolver(carpeta.id, quitadas.filter((a) => fallidas.includes(a.id)));
+    aviso(`No se pudieron eliminar ${fallidas.length}. Revisa la conexión e intenta de nuevo.`, 5000);
+  }
+  if (deshacer) await deshacerEliminar(carpeta, quitadas.filter((a) => !fallidas.includes(a.id)));
+  return true;
+}
+
+// Vuelve a poner fotos en la grilla si se sigue viendo esa carpeta.
+function devolver(carpetaId, lista) {
+  if (actual?.id !== carpetaId || !lista.length) return;
+  const ya = new Set(archivos.map((a) => a.id));
+  archivos.push(...lista.filter((a) => !ya.has(a.id)));
+  archivos.sort((a, b) => a.nombre.localeCompare(b.nombre));
+  pintarCabecera();
+  pintar();
+}
+
+async function deshacerEliminar(carpeta, lista) {
+  if (!lista.length) return;
+  try {
+    const cs = await obtenerCarpetas(true);
+    const pap = cs.find((c) => c.nombre === `${PAPELERA}/${carpeta.nombre}`);
+    if (!pap) throw new Error('Actualiza el script de Google para poder deshacer');
+    await llamar('restaurarArchivos', { ids: lista.map((a) => a.id), carpetaId: pap.id });
+    olvidarCarpetas();
+    devolver(carpeta.id, lista);
+    aviso('Fotos restauradas', 3000);
+  } catch (err) { aviso(err.message, 5000); }
+}
+
+// Papelera → carpeta original.
+async function restaurar(ids) {
+  if (!ids.length) return;
+  const carpeta = { ...actual };
+  const quitadas = archivos.filter((a) => ids.includes(a.id));
+  archivos = archivos.filter((a) => !ids.includes(a.id));
+  pintarCabecera();
+  pintar();
+  aviso('Restaurando…', 60000);
+  const fallidas = [];
+  let destino = '';
+  await enParalelo(partir(ids, 15), 3, async (lote) => {
+    try {
+      const r = await llamar('restaurarArchivos', { ids: lote, carpetaId: carpeta.id });
+      destino = r.destino || destino;
+    } catch { fallidas.push(...lote); }
+  });
+  olvidarCarpetas();
+  if (fallidas.length) {
+    devolver(carpeta.id, quitadas.filter((a) => fallidas.includes(a.id)));
+    return aviso(`No se pudieron restaurar ${fallidas.length}`, 5000);
+  }
+  aviso(`✅ ${ids.length} ${ids.length === 1 ? 'foto restaurada' : 'fotos restauradas'} en "${partirNombre(destino).titulo}"`, 4000);
+  if (!archivos.length && actual?.id === carpeta.id) location.hash = '#carpetas';
 }
 
 /* ---------- Visor ---------- */
@@ -396,8 +492,17 @@ export function iniciarCarpeta() {
     abrirVisor(f);
   });
   $('#btn-mover-sel').addEventListener('click', moverSeleccion);
-  $('#btn-borrar-sel').addEventListener('click', async () => {
-    if (await eliminar(archivos.filter((a) => seleccion.has(a.id)).map((a) => a.id))) { salirSeleccion(); pintar(); }
+  $('#btn-restaurar-sel').addEventListener('click', () => {
+    const ids = archivos.filter((a) => seleccion?.has(a.id)).map((a) => a.id);
+    salirSeleccion(); pintar();
+    restaurar(ids);
+  });
+  $('#btn-restaurar-todo').addEventListener('click', () => restaurar(archivos.map((a) => a.id)));
+  $('#btn-vaciar-carpeta').addEventListener('click', () => {
+    eliminar(archivos.map((a) => a.id), () => { location.hash = '#carpetas'; });
+  });
+  $('#btn-borrar-sel').addEventListener('click', () => {
+    eliminar(archivos.filter((a) => seleccion.has(a.id)).map((a) => a.id), () => salirSeleccion());
   });
   $('#visor-compartir').addEventListener('click', () => {
     const f = visorFoto;
@@ -409,7 +514,7 @@ export function iniciarCarpeta() {
     const f = visorFoto;
     if (!f) return;
     if (f.tipo !== 'drive') return aviso('Espera a que termine de subir para eliminarla');
-    if (await eliminar([f.id])) cerrarVisor();
+    eliminar([f.id], cerrarVisor);
   });
 
   $('#estado-subida').addEventListener('click', (e) => {

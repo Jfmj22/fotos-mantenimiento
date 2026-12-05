@@ -3,6 +3,8 @@
 import { CICLO, EQUIPOS } from './config.js';
 
 export const COMPANEROS = 'Subidas de compañeros';
+export const PAPELERA = 'Papelera';
+export const DIAS_PAPELERA = 30;
 
 // Botones de equipos: los de config.js, o los que se guardaron en Ajustes.
 let equipos = EQUIPOS;
@@ -50,6 +52,7 @@ export function periodosCercanos() {
 
 // "2026-12 · Alturas" → { mes: "Diciembre 2026", tipo: "Alturas", detalle }
 export function infoPeriodo(nombre) {
+  if (nombre === PAPELERA) return { mes: 'Papelera', tipo: 'Papelera', detalle: `Fotos eliminadas · se borran solas a los ${DIAS_PAPELERA} días` };
   if (nombre === COMPANEROS) return { mes: 'Subidas de compañeros', tipo: 'Compañeros', detalle: 'Revisa y mueve las fotos a su carpeta' };
   const m = /^(\d{4})-(\d{2}) · (.+)$/.exec(nombre || '');
   if (!m) return { mes: 'Otras carpetas', tipo: '', detalle: 'Carpetas sin periodo' };

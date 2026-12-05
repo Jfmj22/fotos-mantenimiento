@@ -29,9 +29,17 @@ export function escapar(s) {
 }
 
 let temporizador;
-export function aviso(texto, ms = 3000) {
+// accion (opcional): { texto: 'Deshacer', fn: () => {...} } = botón en el aviso.
+export function aviso(texto, ms = 3000, accion = null) {
   const el = $('#aviso');
   el.textContent = texto;
+  if (accion) {
+    const b = document.createElement('button');
+    b.className = 'aviso-accion';
+    b.textContent = accion.texto;
+    b.onclick = () => { el.classList.add('oculto'); accion.fn(); };
+    el.appendChild(b);
+  }
   el.classList.remove('oculto');
   clearTimeout(temporizador);
   temporizador = setTimeout(() => el.classList.add('oculto'), ms);

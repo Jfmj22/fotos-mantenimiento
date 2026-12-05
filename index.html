@@ -8,7 +8,7 @@
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icons/icono.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
-  <link rel="stylesheet" href="css/estilos.css?v=13">
+  <link rel="stylesheet" href="css/estilos.css?v=14">
 </head>
 <body>
   <p id="aviso-escritorio" class="aviso-escritorio oculto">
@@ -83,9 +83,14 @@
         <button id="btn-camara" class="btn btn-primario"><i data-ico="camara"></i><span>Cámara</span></button>
         <button id="btn-zip" class="btn btn-secundario solo-pc"><i data-ico="descargar"></i><span>Descargar todo</span></button>
       </div>
+      <div id="acciones-papelera" class="acciones oculto">
+        <button id="btn-vaciar-carpeta" class="btn btn-peligro"><i data-ico="basura"></i><span>Borrar todo</span></button>
+        <button id="btn-restaurar-todo" class="btn btn-primario"><i data-ico="recargar"></i><span>Restaurar todo</span></button>
+      </div>
       <div id="acciones-seleccion" class="barra-sel oculto">
-        <button id="btn-compartir-sel" class="accion-sel"><i data-ico="compartir"></i><span>Compartir</span></button>
-        <button id="btn-mover-sel" class="accion-sel"><i data-ico="mover"></i><span>Mover</span></button>
+        <button id="btn-restaurar-sel" class="accion-sel solo-papelera"><i data-ico="recargar"></i><span>Restaurar</span></button>
+        <button id="btn-compartir-sel" class="accion-sel no-papelera"><i data-ico="compartir"></i><span>Compartir</span></button>
+        <button id="btn-mover-sel" class="accion-sel no-papelera"><i data-ico="mover"></i><span>Mover</span></button>
         <button id="btn-bajar-sel" class="accion-sel"><i data-ico="descargar"></i><span>Descargar</span></button>
         <button id="btn-borrar-sel" class="accion-sel peligro"><i data-ico="basura"></i><span>Eliminar</span></button>
       </div>
@@ -250,6 +255,6 @@
   <div id="aviso" class="aviso oculto"></div>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" defer></script>
-  <script type="module" src="js/app.js?v=13"></script>
+  <script type="module" src="js/app.js?v=14"></script>
 </body>
 </html>

@@ -448,3 +448,18 @@ html, body { overflow-x: hidden; max-width: 100%; }
 /* Botón HD de la cámara */
 .cam-hd { font-weight: 800; font-size: .85rem; letter-spacing: .02em; }
 .cam-arriba .cam-hd + .cam-btn { margin-left: -4px; }
+
+/* ---------- Papelera ---------- */
+.periodo-chip.chip-papelera:not(.activo) { border-color: #f5caca; background: #fff6f6; }
+.periodo-chip.chip-papelera.activo { background: var(--rojo); border-color: var(--rojo); }
+.periodo-etiqueta.papelera { background: #fdecec; color: var(--rojo); }
+body:not(.en-papelera) .solo-papelera { display: none !important; }
+body.en-papelera .no-papelera { display: none !important; }
+body.en-papelera #vista-carpeta .barra { background: linear-gradient(135deg, #5b2121, #8a2d2d); }
+
+/* Botón dentro del aviso (Deshacer) */
+.aviso { display: flex; align-items: center; gap: 14px; }
+.aviso-accion {
+  border: 0; background: none; color: #ffd54f; font-weight: 800; font-size: .95rem;
+  padding: 4px 2px; cursor: pointer; white-space: nowrap;
+}
