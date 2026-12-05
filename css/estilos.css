@@ -412,3 +412,24 @@ input[type=date] {
   width: 100%; height: 52px; padding: 0 16px; margin-bottom: 14px; font: inherit; font-size: 1.05rem;
   color: var(--texto); background: var(--blanco); border: 1.5px solid var(--borde); border-radius: 14px; outline: none;
 }
+
+/* ---------- Nombres largos: nunca ensanchar la pantalla ---------- */
+html, body { overflow-x: hidden; max-width: 100%; }
+.vista, .contenido { min-width: 0; }
+.lista-carpetas { grid-template-columns: minmax(0, 1fr); }
+.lista-carpetas > li { min-width: 0; }
+.fila-carpeta { min-width: 0; }
+/* El nombre baja a una segunda línea (y se corta con … si es más largo). */
+.fila-texto b {
+  white-space: normal; overflow-wrap: anywhere; line-height: 1.25;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.barra-titulo h1 {
+  white-space: normal; overflow-wrap: anywhere; line-height: 1.2;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.barra-titulo h1 { font-size: 1.2rem; }
+.cam-carpeta { min-width: 0; }
+@media (min-width: 700px) {
+  .lista-carpetas:not(.compacta) { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+}

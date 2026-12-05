@@ -86,6 +86,7 @@ App web (PWA) de Jhon Faver Mendoza Javela para reemplazar WhatsApp al pasar las
 - [ ] Versión nativa Android con acceso por IP local.
 
 ## Historial
+- 2026-12-05 — Arreglo: nombres de carpeta largos ensanchaban la página (grid sin `minmax(0,1fr)`); ahora bajan a 2 líneas con … y la página nunca es más ancha que la pantalla.
 - 2026-12-05 — **Arreglo urgente del script**: al cambiar `miniaturas_` se borraron por error `moverArchivos_`, `eliminarArchivos_`, `leerConfig_` y `guardarConfig_` (el script fallaba en todo). Restauradas y agregada `pruebas/probar-script.js`.
 - 2026-12-05 — **Miniaturas rápidas**: guardadas en el celular, lotes de 20 con 3 en paralelo, y script v6 con `fetchAll`. Las miniaturas son de baja calidad solo para la grilla; descargar/visor usan la foto original.
 - 2026-12-05 — **Subidas en segundo plano** desde el service worker + Background Sync; miniaturas livianas; avisos agrupados por cuadro. Probado: pantalla fluida (cuadros de ~17 ms) y las fotos terminaron de subir con la app cerrada.

@@ -2,7 +2,7 @@
 // Siempre intenta primero la red SIN la caché HTTP del navegador (así no
 // se mezclan archivos viejos y nuevos) y si no hay conexión usa la copia
 // guardada. Las llamadas a Google no pasan por aquí.
-const CACHE = 'fotos-mtto-v14';
+const CACHE = 'fotos-mtto-v15';
 const ARCHIVOS = [
   './', 'index.html', 'css/estilos.css', 'manifest.json', 'icons/icon-192.png', 'icons/icono.svg',
   'js/app.js', 'js/api.js', 'js/config.js', 'js/pin.js', 'js/util.js', 'js/iconos.js',
