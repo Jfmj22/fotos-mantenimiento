@@ -53,6 +53,7 @@ async function hacerMinis() {
       lienzo.getContext('2d').drawImage(bmp, 0, 0);
       bmp.close?.();
       const blob = await new Promise((r) => lienzo.toBlob(r, 'image/jpeg', 0.7));
+      it.miniBlob = blob;
       it.mini = URL.createObjectURL(blob);
     } catch { it.mini = it.url; }
     avisar();

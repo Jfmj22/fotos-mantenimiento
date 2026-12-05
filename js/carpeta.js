@@ -1,6 +1,7 @@
 // Vista de una carpeta: fotos (de Drive y las que se están subiendo),
 // cámara, galería, selección y descarga.
-import { llamar } from './api.js';
+import { llamar, deBase64 } from './api.js';
+import { miniaturasGuardadas, guardarMiniatura } from './miniaturas.js';
 import { icono } from './iconos.js';
 import { $, escapar, aviso, partirNombre, descargarBlob, enParalelo, abrirModal, cerrarModal } from './util.js';
 import { agregarFotos, itemsDe, resumen, reintentar, suscribir } from './cola.js';
@@ -101,21 +102,37 @@ function pintarEstado() {
 }
 
 // Miniaturas por lotes de 12 (una llamada a Google por lote).
+function ponerMiniatura(id, src) {
+  miniaturas.set(id, src);
+  const btn = document.querySelector(`.foto[data-id="${id}"]`);
+  const viejo = btn?.querySelector('.foto-vacia, img');
+  if (viejo) viejo.replaceWith(Object.assign(new Image(), { src, alt: '', decoding: 'async' }));
+}
+
+// Miniaturas: primero las guardadas en el celular (al instante); las que
+// falten se piden a Google en lotes de 20, tres lotes a la vez, en el
+// orden de la grilla (las de arriba primero).
 async function cargarMiniaturas(miCarga) {
-  const faltan = archivos.filter((a) => !miniaturas.has(a.id)).map((a) => a.id);
-  for (let i = 0; i < faltan.length; i += 12) {
+  let faltan = archivos.filter((a) => !miniaturas.has(a.id)).map((a) => a.id);
+  const guardadas = await miniaturasGuardadas(faltan);
+  if (miCarga !== cargaId) return;
+  guardadas.forEach((src, id) => ponerMiniatura(id, src));
+  faltan = faltan.filter((id) => !guardadas.has(id));
+
+  const lotes = [];
+  for (let i = 0; i < faltan.length; i += 20) lotes.push(faltan.slice(i, i + 20));
+  await enParalelo(lotes, 3, async (lote) => {
     if (miCarga !== cargaId) return;
     try {
-      const r = await llamar('miniaturas', { ids: faltan.slice(i, i + 12) });
+      const r = await llamar('miniaturas', { ids: lote, carpetaId: actual.id });
       for (const [id, b64] of Object.entries(r.miniaturas)) {
         if (!b64) continue;
-        const src = `data:image/jpeg;base64,${b64}`;
-        miniaturas.set(id, src);
-        const btn = document.querySelector(`.foto[data-id="${id}"]`);
-        if (btn) btn.querySelector('.foto-vacia, img')?.replaceWith(Object.assign(new Image(), { src, alt: '' }));
+        const blob = new Blob([deBase64(b64)], { type: 'image/jpeg' });
+        guardarMiniatura(id, blob);
+        if (miCarga === cargaId) ponerMiniatura(id, URL.createObjectURL(blob));
       }
     } catch { /* se quedan sin miniatura */ }
-  }
+  });
 }
 
 // Cuando la cola avanza: las fotos subidas pasan a ser de Drive.
@@ -128,7 +145,10 @@ function alCambiarCola() {
       completas.set(c.fileId, c.url);
     }
     // La miniatura liviana puede llegar un poco después.
-    if (c.fileId && c.mini && !miniaturas.has(c.fileId)) miniaturas.set(c.fileId, c.mini);
+    if (c.fileId && c.mini && !miniaturas.has(c.fileId)) {
+      miniaturas.set(c.fileId, c.mini);
+      guardarMiniatura(c.fileId, c.miniBlob);   // la próxima vez sale al instante
+    }
   }
   pintarCabecera();
   pintar();

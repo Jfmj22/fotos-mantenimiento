@@ -46,6 +46,7 @@ App web (PWA) de Jhon Faver Mendoza Javela para reemplazar WhatsApp al pasar las
 | `js/camara.js` | Cámara en pantalla completa: disparador, linterna, última foto |
 | `js/companero.js` | Pantalla de compañeros (solo subir) |
 | `js/compartidos.js` | Lee/borra las fotos que dejó el service worker al compartir |
+| `js/miniaturas.js` | Miniaturas guardadas en el celular (Cache Storage `fm-miniaturas`, por id de Drive): la 2ª vez salen al instante. El SW no borra esa caché al actualizar |
 | `js/db.js` | IndexedDB: guarda las fotos pendientes de subir para retomarlas si la app se cierra |
 | `js/descargar.js` | Bajar una foto o varias en ZIP (JSZip por CDN) |
 | `js/api.js` | `llamar()`, `llamarConProgreso()` (fetch; **no usar XHR con upload.onprogress**: provoca un preflight OPTIONS que Apps Script no responde y la subida falla), base64 |
@@ -58,7 +59,7 @@ App web (PWA) de Jhon Faver Mendoza Javela para reemplazar WhatsApp al pasar las
 | `docs/instalacion.md` | Guía de instalación |
 
 ## Acciones del script
-`ping` (devuelve rol), `subir` (devuelve id) (no duplica: si existe el mismo nombre y tamaño, la omite), `carpetas` (devuelve `periodos` y `carpetas` con `periodo`), `crearCarpeta` (acepta ruta `Periodo/Carpeta`), `archivos`, `miniatura`, `miniaturas` (lote de hasta 30 ids), `descargar`, `cambiarPin`, `pinCompaneros` (vacío = desactivar), `moverArchivos` ({ids, destino: ruta}), `eliminarArchivos` ({ids} → papelera de Drive, 30 días), `leerConfig`, `guardarConfig`. Con PIN de compañeros solo `ping`, `subir` (forzado a "Subidas de compañeros") y `leerConfig`.
+`ping` (devuelve rol), `subir` (devuelve id) (no duplica: si existe el mismo nombre y tamaño, la omite), `carpetas` (devuelve `periodos` y `carpetas` con `periodo`), `crearCarpeta` (acepta ruta `Periodo/Carpeta`), `archivos`, `miniatura`, `miniaturas` ({ids, carpetaId}, hasta 40; v6: rápido con Drive API `thumbnailLink` + `UrlFetchApp.fetchAll` en paralelo, respaldo `getThumbnail`; necesita el permiso "conectarse a un servicio externo"), `descargar`, `cambiarPin`, `pinCompaneros` (vacío = desactivar), `moverArchivos` ({ids, destino: ruta}), `eliminarArchivos` ({ids} → papelera de Drive, 30 días), `leerConfig`, `guardarConfig`. Con PIN de compañeros solo `ping`, `subir` (forzado a "Subidas de compañeros") y `leerConfig`.
 
 ## Decisiones
 - Almacenamiento: Google Drive (descartados Cloudflare R2 y Supabase).
@@ -69,7 +70,7 @@ App web (PWA) de Jhon Faver Mendoza Javela para reemplazar WhatsApp al pasar las
 - ZIP con compresión STORE (las fotos ya vienen comprimidas, es más rápido).
 
 ## Límites conocidos
-- **Al cambiar `Codigo.gs` hay que pegarlo de nuevo en script.google.com e implementar Nueva versión** (la v2 necesita `crearCarpeta` y `miniaturas`; los periodos necesitan las rutas anidadas del script v3; mover, compañeros aparte y botones editables necesitan el v4; eliminar a la papelera, el v5).
+- **Al cambiar `Codigo.gs` hay que pegarlo de nuevo en script.google.com e implementar Nueva versión** (la v2 necesita `crearCarpeta` y `miniaturas`; los periodos necesitan las rutas anidadas del script v3; mover, compañeros aparte y botones editables necesitan el v4; eliminar a la papelera, el v5; miniaturas rápidas, el v6 + ejecutar `instalar` una vez para dar el permiso de UrlFetch).
 - Hubo un caso de archivos mezclados (HTML nuevo con JS viejo) por la caché HTTP de GitHub Pages (10 min): por eso el SW pide todo con `cache: 'no-cache'` y la app se recarga sola cuando se activa un SW nuevo (salvo si hay subidas pendientes).
 - Si Chrome tiene "Sitio de escritorio" activado, la app se ve diminuta; `app.js` lo detecta y muestra un aviso para desactivarlo.
 - Apps Script acepta unos 50 MB por petición: sirve para fotos, no para videos largos.
@@ -84,6 +85,7 @@ App web (PWA) de Jhon Faver Mendoza Javela para reemplazar WhatsApp al pasar las
 - [ ] Versión nativa Android con acceso por IP local.
 
 ## Historial
+- 2026-12-05 — **Miniaturas rápidas**: guardadas en el celular, lotes de 20 con 3 en paralelo, y script v6 con `fetchAll`. Las miniaturas son de baja calidad solo para la grilla; descargar/visor usan la foto original.
 - 2026-12-05 — **Subidas en segundo plano** desde el service worker + Background Sync; miniaturas livianas; avisos agrupados por cuadro. Probado: pantalla fluida (cuadros de ~17 ms) y las fotos terminaron de subir con la app cerrada.
 - 2026-12-05 — Fecha del mantenimiento al crear carpeta (`periodoDeFecha` en `periodos.js`).
 - 2026-12-05 — **Selección tipo galería**: mantener presionada una foto (450 ms) entra a seleccionar; arriba "N seleccionadas" con ✕ y marcar todas; abajo Compartir / Mover / Descargar / Eliminar. **Compartir** (Web Share API): baja las fotos y abre una hoja con botón Compartir (el celular exige un toque reciente); en PC sin compartir, descarga. También Compartir en el visor. No requiere cambiar el script.

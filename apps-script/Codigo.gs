@@ -28,7 +28,7 @@ const props = PropertiesService.getScriptProperties();
 /* ---------- Entrada ---------- */
 
 function doGet() {
-  return json_({ ok: true, app: 'fotos-mantenimiento', version: 5 });
+  return json_({ ok: true, app: 'fotos-mantenimiento', version: 6 });
 }
 
 function doPost(e) {
@@ -262,11 +262,40 @@ function miniatura_(req) {
   return { datos: blob ? Utilities.base64Encode(blob.getBytes()) : null };
 }
 
-// Varias miniaturas en una sola llamada (mucho más rápido que una por una).
+// Varias miniaturas en una sola llamada. Rápido: pide a Google las
+// miniaturas que ya tiene listas, todas en paralelo (UrlFetchApp.fetchAll).
+// Si eso falla, usa el método lento (getThumbnail, una por una).
 function miniaturas_(req) {
-  const ids = (req.ids || []).slice(0, 30);
+  const ids = (req.ids || []).slice(0, 40);
   const out = {};
+  let carpetaOk = false;
+  if (req.carpetaId) {
+    try { dentroDeRaiz_(DriveApp.getFolderById(req.carpetaId)); carpetaOk = true; } catch (e) { /* se revisa una por una */ }
+  }
+  try {
+    const h = { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() };
+    const metas = UrlFetchApp.fetchAll(ids.map((id) => ({
+      url: 'https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(id) + '?fields=thumbnailLink,parents',
+      headers: h, muteHttpExceptions: true,
+    })));
+    const pedidos = [];
+    const orden = [];
+    metas.forEach((r, i) => {
+      if (r.getResponseCode() !== 200) return;
+      const m = JSON.parse(r.getContentText());
+      // Solo fotos de la carpeta pedida (que está dentro de la principal).
+      if (!carpetaOk || (m.parents || []).indexOf(req.carpetaId) < 0) return;
+      if (!m.thumbnailLink) return;
+      pedidos.push({ url: m.thumbnailLink.replace(/=s\d+$/, '=s320'), headers: h, muteHttpExceptions: true });
+      orden.push(ids[i]);
+    });
+    UrlFetchApp.fetchAll(pedidos).forEach((r, k) => {
+      if (r.getResponseCode() === 200) out[orden[k]] = Utilities.base64Encode(r.getContent());
+    });
+  } catch (e) { /* sin permiso para UrlFetch: método lento abajo */ }
+
   ids.forEach((id) => {
+    if (out[id]) return;
     try {
       const f = DriveApp.getFileById(id);
       dentroDeRaiz_(f);
@@ -275,44 +304,6 @@ function miniaturas_(req) {
     } catch (e) { out[id] = null; }
   });
   return { miniaturas: out };
-}
-
-// Mueve fotos a otra carpeta (ruta "Periodo/Carpeta"; se crea si no existe).
-function moverArchivos_(req) {
-  const destino = carpetaRuta_(req.destino).carpeta;
-  let movidas = 0;
-  (req.ids || []).forEach((id) => {
-    const f = DriveApp.getFileById(id);
-    dentroDeRaiz_(f);
-    f.moveTo(destino);
-    movidas++;
-  });
-  return { movidas, destinoId: destino.getId() };
-}
-
-// Manda fotos a la papelera de Google Drive (se pueden recuperar 30 días).
-function eliminarArchivos_(req) {
-  let borradas = 0;
-  (req.ids || []).forEach((id) => {
-    const f = DriveApp.getFileById(id);
-    dentroDeRaiz_(f);
-    f.setTrashed(true);
-    borradas++;
-  });
-  return { borradas };
-}
-
-// Ajustes compartidos entre equipos (botones de equipos de la cámara).
-function leerConfig_() {
-  const txt = props.getProperty('CONFIG');
-  return { config: txt ? JSON.parse(txt) : null };
-}
-
-function guardarConfig_(req) {
-  const txt = JSON.stringify(req.config || {});
-  if (txt.length > 8000) throw new Error('Configuración demasiado grande');
-  props.setProperty('CONFIG', txt);
-  return {};
 }
 
 function descargar_(req) {

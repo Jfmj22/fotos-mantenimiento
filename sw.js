@@ -2,12 +2,12 @@
 // Siempre intenta primero la red SIN la caché HTTP del navegador (así no
 // se mezclan archivos viejos y nuevos) y si no hay conexión usa la copia
 // guardada. Las llamadas a Google no pasan por aquí.
-const CACHE = 'fotos-mtto-v13';
+const CACHE = 'fotos-mtto-v14';
 const ARCHIVOS = [
   './', 'index.html', 'css/estilos.css', 'manifest.json', 'icons/icon-192.png', 'icons/icono.svg',
   'js/app.js', 'js/api.js', 'js/config.js', 'js/pin.js', 'js/util.js', 'js/iconos.js',
   'js/cola.js', 'js/carpetas.js', 'js/carpeta.js', 'js/companero.js', 'js/compartidos.js',
-  'js/camara.js', 'js/descargar.js', 'js/periodos.js', 'js/ajustes.js', 'js/db.js',
+  'js/camara.js', 'js/descargar.js', 'js/periodos.js', 'js/ajustes.js', 'js/db.js', 'js/miniaturas.js',
 ];
 
 self.addEventListener('install', (e) => {
@@ -21,7 +21,7 @@ self.addEventListener('install', (e) => {
 self.addEventListener('activate', (e) => {
   e.waitUntil(
     caches.keys()
-      .then((ks) => Promise.all(ks.filter((k) => k !== CACHE && k !== 'fm-compartidos').map((k) => caches.delete(k))))
+      .then((ks) => Promise.all(ks.filter((k) => k !== CACHE && k !== 'fm-compartidos' && k !== 'fm-miniaturas').map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
