@@ -1,23 +1,35 @@
-// Guarda el PIN: en localStorage si el usuario marcó "Recordar",
-// o solo mientras la pestaña esté abierta (sessionStorage).
+// Guarda el PIN y el rol ('admin' o 'companero'): en localStorage si el
+// usuario marcó "Recordar", o solo mientras la pestaña esté abierta.
 const CLAVE = 'fm_pin';
+const CLAVE_ROL = 'fm_rol';
 
-function leer(store) {
-  try { return store.getItem(CLAVE); } catch { return null; }
+function leer(store, clave) {
+  try { return store.getItem(clave); } catch { return null; }
 }
 
 export function obtenerPin() {
-  return leer(sessionStorage) || leer(localStorage) || '';
+  return leer(sessionStorage, CLAVE) || leer(localStorage, CLAVE) || '';
 }
 
-export function guardarPin(pin, recordar) {
+export function obtenerRol() {
+  return leer(sessionStorage, CLAVE_ROL) || leer(localStorage, CLAVE_ROL) || 'admin';
+}
+
+export function pinRecordado() {
+  return !!leer(localStorage, CLAVE);
+}
+
+export function guardarPin(pin, recordar, rol = obtenerRol()) {
   try {
     sessionStorage.setItem(CLAVE, pin);
-    if (recordar) localStorage.setItem(CLAVE, pin);
-    else localStorage.removeItem(CLAVE);
+    sessionStorage.setItem(CLAVE_ROL, rol);
+    if (recordar) { localStorage.setItem(CLAVE, pin); localStorage.setItem(CLAVE_ROL, rol); }
+    else { localStorage.removeItem(CLAVE); localStorage.removeItem(CLAVE_ROL); }
   } catch { /* almacenamiento no disponible */ }
 }
 
 export function borrarPin() {
-  try { sessionStorage.removeItem(CLAVE); localStorage.removeItem(CLAVE); } catch { }
+  try {
+    [sessionStorage, localStorage].forEach((s) => { s.removeItem(CLAVE); s.removeItem(CLAVE_ROL); });
+  } catch { }
 }

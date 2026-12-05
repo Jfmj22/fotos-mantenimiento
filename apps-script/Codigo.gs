@@ -16,6 +16,9 @@ const CARPETA_RAIZ = 'Fotos Mantenimiento';
 const MAX_INTENTOS = 5;
 const MINUTOS_BLOQUEO = 10;
 
+// Acciones permitidas con el PIN de compañeros.
+const SOLO_COMPANEROS = ['ping', 'subir'];
+
 const props = PropertiesService.getScriptProperties();
 
 /* ---------- Entrada ---------- */
@@ -27,18 +30,23 @@ function doGet() {
 function doPost(e) {
   try {
     const req = JSON.parse(e.postData.contents || '{}');
-    verificarPin_(req.pin);
+    const rol = verificarPin_(req.pin);
     const acciones = {
-      ping: () => ({ ok: true }),
+      ping: () => ({ rol }),
       subir: subir_,
       carpetas: listarCarpetas_,
       archivos: listarArchivos_,
       miniatura: miniatura_,
       descargar: descargar_,
       cambiarPin: cambiarPin_,
+      pinCompaneros: pinCompaneros_,
     };
     const fn = acciones[req.accion];
     if (!fn) throw new Error('Acción desconocida');
+    // Con el PIN de compañeros solo se puede subir.
+    if (rol === 'companero' && !SOLO_COMPANEROS.includes(req.accion)) {
+      throw new Error('Sin permiso para esta acción');
+    }
     return json_(Object.assign({ ok: true }, fn(req)));
   } catch (err) {
     return json_({ ok: false, error: String(err.message || err) });
@@ -53,19 +61,43 @@ function verificarPin_(pin) {
   if (fallos >= MAX_INTENTOS) {
     throw new Error('Demasiados intentos. Espera ' + MINUTOS_BLOQUEO + ' minutos.');
   }
-  const correcto = props.getProperty('PIN') || PIN_INICIAL;
-  if (String(pin || '') !== correcto) {
+  const dado = String(pin || '');
+  const admin = props.getProperty('PIN') || PIN_INICIAL;
+  const companeros = props.getProperty('PIN_COMPANEROS');
+  let rol = null;
+  if (dado === admin) rol = 'admin';
+  else if (companeros && dado === companeros) rol = 'companero';
+  if (!rol) {
     cache.put('fallos', String(fallos + 1), MINUTOS_BLOQUEO * 60);
     throw new Error('PIN incorrecto');
   }
   cache.remove('fallos');
+  return rol;
+}
+
+function validarPinNuevo_(nuevo) {
+  if (!/^\d{4,8}$/.test(nuevo)) throw new Error('El PIN debe tener de 4 a 8 números');
 }
 
 function cambiarPin_(req) {
   const nuevo = String(req.nuevoPin || '');
-  if (!/^\d{4,8}$/.test(nuevo)) throw new Error('El PIN debe tener de 4 a 8 números');
+  validarPinNuevo_(nuevo);
+  if (nuevo === props.getProperty('PIN_COMPANEROS')) throw new Error('Debe ser distinto al PIN de compañeros');
   props.setProperty('PIN', nuevo);
   return {};
+}
+
+// Crea, cambia o desactiva (si llega vacío) el PIN de compañeros.
+function pinCompaneros_(req) {
+  const nuevo = String(req.nuevoPin || '');
+  if (!nuevo) {
+    props.deleteProperty('PIN_COMPANEROS');
+    return { activo: false };
+  }
+  validarPinNuevo_(nuevo);
+  if (nuevo === (props.getProperty('PIN') || PIN_INICIAL)) throw new Error('Debe ser distinto a tu PIN');
+  props.setProperty('PIN_COMPANEROS', nuevo);
+  return { activo: true };
 }
 
 /* ---------- Carpetas ---------- */

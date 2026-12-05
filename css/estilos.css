@@ -98,6 +98,23 @@ input:focus { outline: 2px solid var(--azul); border-color: transparent; }
 .msg.error { color: var(--rojo); }
 .oculto { display: none !important; }
 
+/* Compañeros: se ocultan las opciones de administrador */
+body.companero .solo-admin { display: none !important; }
+
+/* Pestañas nueva / existente */
+.pestanas { display: flex; gap: 4px; background: var(--fondo); padding: 4px; border-radius: 10px; margin-bottom: 12px; }
+.pestanas button {
+  flex: 1; border: 0; background: none; padding: 9px; border-radius: 8px;
+  font-weight: 600; font-size: .9rem; cursor: pointer; color: var(--gris);
+}
+.pestanas button.activo { background: #fff; color: var(--azul); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+
+select {
+  width: 100%; font-size: .95rem; border: 1px solid var(--borde);
+  border-radius: 10px; padding: 6px;
+}
+select option { padding: 8px; }
+
 /* Recientes */
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .chip {

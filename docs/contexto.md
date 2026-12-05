@@ -8,12 +8,16 @@ App web (PWA) de Jhon Faver Mendoza Javela para reemplazar WhatsApp al pasar las
 - **Celular:** se escribe el nombre del grupo, se escogen fotos (galería o cámara) y se suben en **calidad original** a Google Drive, en la carpeta `AAAA-MM-DD Nombre del grupo`.
 - **Cualquier PC:** se abre un enlace, se pone el PIN y se descargan las fotos (ZIP o sueltas) sin entrar a Google.
 - Las fotos **se guardan siempre** (no se borran solas).
+- Se puede subir a una **carpeta nueva** (fecha + nombre) o a una **carpeta existente** (lista con buscador).
+- **Compartir desde WhatsApp:** con la app instalada (Android/Chrome), *Compartir → Fotos Mtto* abre la app con las fotos en la cola (Web Share Target).
+- **Compañeros:** con un PIN de compañeros (opcional, se configura en Ajustes) solo pueden **subir**; no ven Descargar, Ajustes ni carpetas existentes.
 
 ## Arquitectura
 - **Frontend:** HTML + CSS + JavaScript (módulos ES), sin frameworks ni compilación. Se publica en GitHub Pages: `https://jfmj22.github.io/fotos-mantenimiento/`
 - **Backend:** Google Apps Script (`apps-script/Codigo.gs`), implementado como *aplicación web* ("Ejecutar como: Yo", "Cualquier usuario"). Guarda en la carpeta de Drive **Fotos Mantenimiento**.
 - **Comunicación:** `POST` con `Content-Type: text/plain` (evita el preflight CORS), cuerpo JSON `{accion, pin, ...}`. Las fotos van en base64.
-- **PIN:** se guarda en las *Script Properties* (`PIN`). Si no existe, usa `PIN_INICIAL`. Bloqueo de 10 min tras 5 fallos (CacheService).
+- **PIN:** se guarda en las *Script Properties* (`PIN` = admin, `PIN_COMPANEROS` = solo subir). Si no existe `PIN`, usa `PIN_INICIAL`. Bloqueo de 10 min tras 5 fallos (CacheService). `ping` devuelve el `rol` (`admin` | `companero`); el script rechaza con compañeros todo lo que no sea `ping`/`subir`.
+- **Compartir (share target):** `manifest.json` → `share_target` (POST multipart a `./compartir`, campo `fotos`). `sw.js` lo intercepta, guarda las fotos en la caché `fm-compartidos` y redirige a `./#subir`; `subir.js → recibirCompartidos()` las pasa a la cola.
 - **Seguridad:** el script solo lee carpetas y fotos que estén dentro de la carpeta principal (`dentroDeRaiz_`).
 
 ## Archivos
@@ -22,24 +26,25 @@ App web (PWA) de Jhon Faver Mendoza Javela para reemplazar WhatsApp al pasar las
 | `index.html` | Estructura: vistas PIN, Subir, Descargar, Ajustes |
 | `css/estilos.css` | Estilos (mobile-first) |
 | `js/config.js` | `SCRIPT_URL`, subidas simultáneas (2), reintentos (3) |
-| `js/app.js` | Arranque, PIN, menú y vistas (#subir, #descargar, #ajustes) |
+| `js/app.js` | Arranque, PIN y rol, menú, vistas, PIN de compañeros, fotos compartidas |
 | `js/api.js` | `llamar()`, `llamarConProgreso()` (XHR con progreso), base64 |
-| `js/pin.js` | Guarda el PIN (localStorage si "Recordar", si no sessionStorage) |
+| `js/pin.js` | Guarda PIN y rol (localStorage si "Recordar", si no sessionStorage) |
 | `js/util.js` | Utilidades: fecha, avisos, descarga de blobs, `enParalelo` |
-| `js/subir.js` | Cola de subida, reintentos, nombres recientes, wake lock |
+| `js/subir.js` | Carpeta nueva/existente, cola, reintentos, recientes, wake lock, `recibirCompartidos()` |
 | `js/descargar.js` | Lista de carpetas, miniaturas, descarga ZIP (JSZip por CDN) |
-| `sw.js` / `manifest.json` / `icons/` | PWA (instalable, primero la red) |
+| `sw.js` / `manifest.json` / `icons/` | PWA (instalable, primero la red) y recepción de fotos compartidas |
 | `apps-script/Codigo.gs` | Servidor en Google (copiar y pegar en script.google.com) |
 | `docs/instalacion.md` | Guía paso a paso de instalación |
 
 ## Acciones del script
-`ping`, `subir` (no duplica: si existe el mismo nombre y tamaño, la omite), `carpetas`, `archivos`, `miniatura`, `descargar`, `cambiarPin`.
+`ping` (devuelve rol), `subir` (no duplica: si existe el mismo nombre y tamaño, la omite), `carpetas`, `archivos`, `miniatura`, `descargar`, `cambiarPin`, `pinCompaneros` (vacío = desactivar).
 
 ## Decisiones
 - Almacenamiento: Google Drive (descartados Cloudflare R2 y Supabase).
 - Nombre de carpeta: texto libre + fecha automática.
 - Acceso por IP local: **no** es posible desde una PWA. Por ahora se usa la app LocalSend ("Compartir por enlace"). **Más adelante**, si la app funciona bien, se hará una versión nativa Android con servidor local.
 - Las fotos de cámara llamadas `image.jpg` se renombran a `foto_HHMMSS_xxxx.jpg`.
+- WhatsApp comprime las fotos enviadas como "foto": pedir a los compañeros que las manden en HD o como documento.
 - ZIP con compresión STORE (las fotos ya vienen comprimidas, es más rápido).
 
 ## Límites conocidos
@@ -53,4 +58,5 @@ App web (PWA) de Jhon Faver Mendoza Javela para reemplazar WhatsApp al pasar las
 - [ ] Versión nativa Android con acceso por IP local.
 
 ## Historial
-- 2026-12-05 — v1: subir (cola, reintentos, recientes, cámara), descargar (ZIP/sueltas, miniaturas, buscador), PIN con bloqueo, PWA.
+- 2026-12-05 — v1: además, compartir desde WhatsApp, carpeta existente y PIN de compañeros (solo subir).
+- 2026-12-05 — v1 base: subir (cola, reintentos, recientes, cámara), descargar (ZIP/sueltas, miniaturas, buscador), PIN con bloqueo, PWA.

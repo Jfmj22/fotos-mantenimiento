@@ -1,5 +1,5 @@
 // Vista "Subir": escoger fotos y enviarlas a la carpeta del grupo.
-import { llamarConProgreso, aBase64 } from './api.js';
+import { llamar, llamarConProgreso, aBase64 } from './api.js';
 import { SUBIDAS_SIMULTANEAS, REINTENTOS } from './config.js';
 import { $, fechaHoy, tamanoLegible, escapar, aviso, enParalelo } from './util.js';
 
@@ -10,9 +10,42 @@ let siguienteId = 1;
 
 /* ---------- Nombre del grupo ---------- */
 
+let modo = 'nueva';          // 'nueva' | 'existente'
+let existentes = [];         // nombres de carpetas ya creadas
+
 function carpetaFinal() {
+  if (modo === 'existente') return $('#sel-existente').value || '';
   const g = $('#grupo').value.trim();
   return g ? `${fechaHoy()} ${g}` : '';
+}
+
+function cambiarModo(m) {
+  modo = m;
+  document.querySelectorAll('#modo-carpeta button').forEach((b) => b.classList.toggle('activo', b.dataset.modo === m));
+  $('#bloque-nueva').classList.toggle('oculto', m !== 'nueva');
+  $('#bloque-existente').classList.toggle('oculto', m !== 'existente');
+  if (m === 'existente') cargarExistentes();
+  actualizarCarpeta();
+}
+
+async function cargarExistentes() {
+  const sel = $('#sel-existente');
+  sel.innerHTML = '<option disabled>Cargando…</option>';
+  try {
+    existentes = (await llamar('carpetas')).carpetas.map((c) => c.nombre);
+    pintarExistentes();
+  } catch (err) {
+    sel.innerHTML = `<option disabled>${escapar(err.message)}</option>`;
+  }
+}
+
+function pintarExistentes() {
+  const f = $('#buscar-existente').value.trim().toLowerCase();
+  const lista = existentes.filter((n) => n.toLowerCase().includes(f));
+  $('#sel-existente').innerHTML = lista.length
+    ? lista.map((n) => `<option value="${escapar(n)}">${escapar(n)}</option>`).join('')
+    : '<option disabled>No hay carpetas</option>';
+  actualizarCarpeta();
 }
 
 function recientes() {
@@ -98,6 +131,8 @@ function actualizarBotones() {
   $('#btn-reintentar').classList.toggle('oculto', subiendo || !fallidas);
   $('#btn-limpiar').disabled = subiendo;
   $('#grupo').disabled = subiendo;
+  $('#sel-existente').disabled = subiendo;
+  document.querySelectorAll('#modo-carpeta button').forEach((b) => (b.disabled = subiendo));
 }
 
 /* ---------- Subida ---------- */
@@ -118,7 +153,7 @@ async function subirUna(c, carpeta) {
       return;
     } catch (err) {
       c.error = err.message;
-      if (/PIN|intentos/i.test(err.message) || intento === REINTENTOS) break;
+      if (/PIN incorrecto|Demasiados intentos/.test(err.message) || intento === REINTENTOS) break;
       await esperar(2000 * intento);
     }
   }
@@ -134,7 +169,7 @@ async function subirPendientes() {
 
   subiendo = true;
   pintarCola();
-  guardarReciente($('#grupo').value.trim());
+  if (modo === 'nueva') guardarReciente($('#grupo').value.trim());
 
   // Evita que la pantalla se apague mientras sube.
   let bloqueo = null;
@@ -150,11 +185,42 @@ async function subirPendientes() {
   aviso(fallidas ? `Terminó con ${fallidas} fallidas. Toca "Reintentar".` : '✅ Todas las fotos se subieron', 5000);
 }
 
+/* ---------- Fotos compartidas desde otras apps (WhatsApp) ---------- */
+
+// El service worker (sw.js) guarda lo compartido en esta caché.
+const CACHE_COMPARTIDOS = 'fm-compartidos';
+
+export async function recibirCompartidos() {
+  if (!('caches' in window) || !(await caches.has(CACHE_COMPARTIDOS))) return 0;
+  const cache = await caches.open(CACHE_COMPARTIDOS);
+  const archivos = [];
+  for (const req of await cache.keys()) {
+    const r = await cache.match(req);
+    const blob = await r.blob();
+    const nombre = decodeURIComponent(r.headers.get('X-Nombre') || 'foto.jpg');
+    archivos.push(new File([blob], nombre, { type: blob.type || 'image/jpeg' }));
+  }
+  await caches.delete(CACHE_COMPARTIDOS);
+  agregar(archivos, false);
+  return archivos.length;
+}
+
 /* ---------- Inicio ---------- */
+
+export function reiniciarModo() {
+  cambiarModo('nueva');
+}
 
 export function iniciarSubir() {
   pintarRecientes();
   actualizarCarpeta();
+
+  $('#modo-carpeta').addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (b && !subiendo) cambiarModo(b.dataset.modo);
+  });
+  $('#buscar-existente').addEventListener('input', pintarExistentes);
+  $('#sel-existente').addEventListener('change', actualizarCarpeta);
 
   $('#grupo').addEventListener('input', actualizarCarpeta);
   $('#recientes').addEventListener('click', (e) => {

@@ -1,22 +1,26 @@
-// Arranque: PIN, menú y cambio entre vistas.
+// Arranque: PIN, rol, menú y cambio entre vistas.
 import { llamar } from './api.js';
-import { obtenerPin, guardarPin, borrarPin } from './pin.js';
+import { obtenerPin, obtenerRol, guardarPin, borrarPin, pinRecordado } from './pin.js';
 import { $, aviso } from './util.js';
-import { iniciarSubir } from './subir.js';
+import { iniciarSubir, recibirCompartidos, reiniciarModo } from './subir.js';
 import { iniciarDescargar, cargarCarpetas } from './descargar.js';
 
 const VISTAS = ['pin', 'subir', 'descargar', 'ajustes'];
 let carpetasCargadas = false;
 
+function esAdmin() { return obtenerRol() === 'admin'; }
+
 function mostrar(vista) {
+  document.body.classList.toggle('companero', !esAdmin());
   VISTAS.forEach((v) => $(`#vista-${v}`).classList.toggle('oculto', v !== vista));
   $('#menu').classList.toggle('oculto', vista === 'pin');
   document.querySelectorAll('#menu a').forEach((a) => a.classList.toggle('activo', a.dataset.vista === vista));
   if (vista === 'descargar' && !carpetasCargadas) { carpetasCargadas = true; cargarCarpetas(); }
 }
 
-// En PC se abre "Descargar" por defecto; en celular, "Subir".
+// Compañeros: solo "Subir". Admin: en PC "Descargar", en celular "Subir".
 function vistaInicial() {
+  if (!esAdmin()) return 'subir';
   const h = location.hash.slice(1);
   if (VISTAS.includes(h) && h !== 'pin') return h;
   return matchMedia('(pointer: coarse)').matches ? 'subir' : 'descargar';
@@ -27,14 +31,21 @@ function enrutar() {
   mostrar(vistaInicial());
 }
 
+function salir() {
+  borrarPin();
+  carpetasCargadas = false;
+  reiniciarModo();
+  mostrar('pin');
+}
+
 async function entrar(e) {
   e.preventDefault();
   const pin = $('#pin').value.trim();
   const msg = $('#pin-msg');
   msg.textContent = 'Verificando…';
   try {
-    await llamar('ping', {}, pin);
-    guardarPin(pin, $('#recordar').checked);
+    const r = await llamar('ping', {}, pin);
+    guardarPin(pin, $('#recordar').checked, r.rol || 'admin');
     $('#pin').value = '';
     msg.textContent = '';
     enrutar();
@@ -50,10 +61,23 @@ async function cambiarPin(e) {
   if (!/^\d{4,8}$/.test(nuevo)) return (msg.textContent = 'Debe tener de 4 a 8 números');
   try {
     await llamar('cambiarPin', { nuevoPin: nuevo });
-    const recordado = (() => { try { return !!localStorage.getItem('fm_pin'); } catch { return false; } })();
-    guardarPin(nuevo, recordado);
+    guardarPin(nuevo, pinRecordado(), 'admin');
     $('#nuevo-pin').value = '';
     msg.textContent = '✅ PIN cambiado';
+  } catch (err) {
+    msg.textContent = err.message;
+  }
+}
+
+async function pinCompaneros(e) {
+  e.preventDefault();
+  const nuevo = $('#pin-companeros').value.trim();
+  const msg = $('#companeros-msg');
+  if (nuevo && !/^\d{4,8}$/.test(nuevo)) return (msg.textContent = 'Debe tener de 4 a 8 números');
+  try {
+    const r = await llamar('pinCompaneros', { nuevoPin: nuevo });
+    $('#pin-companeros').value = '';
+    msg.textContent = r.activo ? '✅ PIN de compañeros guardado' : 'PIN de compañeros desactivado';
   } catch (err) {
     msg.textContent = err.message;
   }
@@ -62,20 +86,27 @@ async function cambiarPin(e) {
 // Si el PIN guardado deja de servir (lo cambiaron), se pide otra vez.
 window.addEventListener('pin-invalido', (e) => {
   if ($('#vista-pin').classList.contains('oculto')) {
-    borrarPin();
-    carpetasCargadas = false;
-    mostrar('pin');
+    salir();
     aviso(e.detail + '. Ingresa el PIN de nuevo.', 5000);
   }
 });
 
 $('#form-pin').addEventListener('submit', entrar);
 $('#form-cambiar-pin').addEventListener('submit', cambiarPin);
-$('#btn-salir').addEventListener('click', () => { borrarPin(); location.hash = ''; mostrar('pin'); });
+$('#form-pin-companeros').addEventListener('submit', pinCompaneros);
+$('#btn-salir').addEventListener('click', () => { location.hash = ''; salir(); });
 window.addEventListener('hashchange', enrutar);
 
 iniciarSubir();
 iniciarDescargar();
-enrutar();
+
+// Fotos compartidas desde WhatsApp u otra app: van directo a "Subir".
+recibirCompartidos().then((n) => {
+  if (n) {
+    history.replaceState(null, '', location.pathname + '#subir');
+    aviso(`📥 ${n} fotos recibidas. Escoge la carpeta y toca "Subir fotos".`, 5000);
+  }
+  enrutar();
+}).catch(enrutar);
 
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});

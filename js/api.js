@@ -8,7 +8,7 @@ export class ErrorPin extends Error {}
 function revisar(resp) {
   if (!resp || !resp.ok) {
     const msg = (resp && resp.error) || 'Error desconocido';
-    if (/PIN|intentos/i.test(msg)) {
+    if (/PIN incorrecto|Demasiados intentos/.test(msg)) {
       // Avisa a la app para que pida el PIN otra vez.
       window.dispatchEvent(new CustomEvent('pin-invalido', { detail: msg }));
       throw new ErrorPin(msg);

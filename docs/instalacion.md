@@ -46,6 +46,21 @@ Después de 1 o 2 minutos la app queda en:
 - **Cualquier PC:** abre `jfmj22.github.io/fotos-mantenimiento/#descargar`, pon el PIN **sin** marcar "Recordar" y, al terminar, toca **Cerrar sesión**.
 - **Tus PC (opcional):** instala **Google Drive para escritorio**. La carpeta *Fotos Mantenimiento* aparece en el explorador de Windows y se sincroniza sola.
 
+## Recibir fotos desde WhatsApp
+
+1. Instala la app en el celular (paso 5, *Agregar a pantalla principal*).
+2. En WhatsApp mantén presionadas las fotos → **Compartir** (ícono ↗) → **Fotos Mtto**.
+3. La app se abre con las fotos en la cola: escoge *Carpeta nueva* o *Carpeta existente* y toca **Subir fotos**.
+
+> Si Fotos Mtto no aparece al compartir, abre la app una vez, ciérrala y vuelve a intentar. Solo funciona con la app instalada.
+> Para que lleguen en calidad original, pide a tus compañeros que las envíen **en HD** o **como documento**.
+
+## Compañeros (solo subir)
+
+1. En **Ajustes → PIN de compañeros**, pon un PIN distinto al tuyo y dale **Guardar**.
+2. Compárteles el enlace de la app y ese PIN. Ellos solo ven la pantalla **Subir**.
+3. Para quitarles el acceso, cambia ese PIN o déjalo vacío y guarda.
+
 ## Si cambias el script después
 
 **Implementar** → **Administrar implementaciones** → ✏️ → *Versión*: **Nueva versión** → **Implementar**.

@@ -1,7 +1,7 @@
 // Service worker: guarda la app para que abra rápido.
 // Primero intenta la red (para recibir actualizaciones) y si no hay
 // conexión usa la copia guardada. Las llamadas a Google no se guardan.
-const CACHE = 'fotos-mtto-v1';
+const CACHE = 'fotos-mtto-v2';
 const ARCHIVOS = [
   './', 'index.html', 'css/estilos.css', 'manifest.json',
   'js/app.js', 'js/api.js', 'js/config.js', 'js/pin.js', 'js/util.js',
@@ -15,13 +15,30 @@ self.addEventListener('install', (e) => {
 self.addEventListener('activate', (e) => {
   e.waitUntil(
     caches.keys()
-      .then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then((ks) => Promise.all(ks.filter((k) => k !== CACHE && k !== 'fm-compartidos').map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
 
+// Fotos compartidas desde WhatsApp u otra app (Web Share Target).
+// Se guardan en una caché y la app las toma al abrir.
+async function recibirCompartidas(request) {
+  const datos = await request.formData();
+  const fotos = datos.getAll('fotos').filter((f) => f && f.size);
+  const cache = await caches.open('fm-compartidos');
+  await Promise.all(fotos.map((f, i) => cache.put(
+    new Request(`compartido/${Date.now()}_${i}`),
+    new Response(f, { headers: { 'Content-Type': f.type || 'image/jpeg', 'X-Nombre': encodeURIComponent(f.name || `foto_${i}.jpg`) } })
+  )));
+  return Response.redirect('./#subir', 303);
+}
+
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
+  if (e.request.method === 'POST' && url.origin === location.origin && url.pathname.endsWith('/compartir')) {
+    e.respondWith(recibirCompartidas(e.request));
+    return;
+  }
   if (e.request.method !== 'GET' || url.origin !== location.origin) return;
   e.respondWith(
     fetch(e.request)
