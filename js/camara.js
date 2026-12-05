@@ -4,6 +4,7 @@ import { $ } from './util.js';
 
 let flujo = null;          // MediaStream de la cámara
 let capturador = null;     // ImageCapture (fotos a resolución completa)
+let ajustesFoto = null;    // tamaño máximo de foto que permite el celular
 let linterna = false;
 let alCapturar = null;
 let ocupado = false;
@@ -30,7 +31,13 @@ export async function abrirCamara(carpeta, callback, equipos = []) {
   try {
     flujo = await navigator.mediaDevices.getUserMedia({
       audio: false,
-      video: { facingMode: { ideal: 'environment' }, width: { ideal: 4096 }, height: { ideal: 3072 } },
+      // Vista previa liviana (fluida). La foto se toma aparte a resolución
+      // completa con ImageCapture, así que esto no baja la calidad.
+      video: {
+        facingMode: { ideal: 'environment' },
+        width: { ideal: 1280 }, height: { ideal: 720 },
+        frameRate: { ideal: 30, max: 30 },
+      },
     });
   } catch (err) {
     cerrarCamara();
@@ -42,6 +49,14 @@ export async function abrirCamara(carpeta, callback, equipos = []) {
   video.srcObject = flujo;
   const pista = flujo.getVideoTracks()[0];
   capturador = 'ImageCapture' in window ? new ImageCapture(pista) : null;
+  ajustesFoto = null;
+  if (capturador) {
+    capturador.getPhotoCapabilities().then((c) => {
+      if (c?.imageWidth?.max && c?.imageHeight?.max) {
+        ajustesFoto = { imageWidth: c.imageWidth.max, imageHeight: c.imageHeight.max };
+      }
+    }).catch(() => {});
+  }
 
   // Linterna (muy útil en túneles y de noche), si el celular la tiene.
   linterna = false;
@@ -55,6 +70,7 @@ export function cerrarCamara() {
   flujo?.getTracks().forEach((t) => t.stop());
   flujo = null;
   capturador = null;
+  ajustesFoto = null;
   $('#cam-video').srcObject = null;
   $('#camara').classList.add('oculto');
   document.body.classList.remove('con-camara');
@@ -74,6 +90,11 @@ async function cambiarLinterna() {
 // el cuadro actual del video.
 async function tomarBlob() {
   if (capturador) {
+    // Primero a la máxima resolución del sensor; si el celular no acepta
+    // esos ajustes, con los de fábrica.
+    if (ajustesFoto) {
+      try { return await capturador.takePhoto(ajustesFoto); } catch { /* sigue */ }
+    }
     try { return await capturador.takePhoto(); } catch { /* respaldo abajo */ }
   }
   const video = $('#cam-video');

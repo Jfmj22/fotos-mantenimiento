@@ -18,7 +18,7 @@ App web (PWA) de Jhon Faver Mendoza Javela para reemplazar WhatsApp al pasar las
 ### Cómo se usa (v2, organizada por carpetas)
 - **Carpetas** (pestaña principal): arriba los **periodos** (el del mes actual escogido), una tarjeta con el periodo (en PC: descargar periodo completo en ZIP con subcarpetas) y la lista de carpetas del periodo. El buscador busca en todos los periodos. Las carpetas sueltas de antes quedan en "Sin periodo". Botón naranja **Nueva carpeta** → periodo + sector → se crea `Periodo/AAAA-MM-DD Sector` y se abre.
 - **Dentro de una carpeta:** grilla de fotos (miniaturas de Drive) y abajo **Galería** y **Cámara**. Lo que se escoge o se toma **se sube solo** a esa carpeta (cola automática con reintentos). En PC además **Descargar todo** (ZIP). Botón ✔ arriba = modo selección para descargar algunas. Tocar una foto abre el visor (alta calidad + descargar).
-- **Cámara dentro de la app** (getUserMedia + ImageCapture a resolución completa, linterna si hay): cada foto se sube sola a la carpeta abierta. Esas fotos **no** quedan en la galería del teléfono.
+- **Cámara dentro de la app** (getUserMedia con vista previa liviana 1280×720@30 fps + ImageCapture.takePhoto a resolución completa del sensor, linterna si hay): cada foto se sube sola a la carpeta abierta. Esas fotos **no** quedan en la galería del teléfono.
 - **Compartir desde WhatsApp / Galería del teléfono** (con la app instalada): *Compartir → Fotos Mtto* → la app pregunta "¿Dónde guardo N fotos?" (carpeta existente o nueva) y las sube.
 - **Ajustes:** cambiar PIN, PIN de compañeros, cerrar sesión.
 - **Compañeros** (PIN de compañeros): solo ven una pantalla "Subir fotos" (sector + Galería/Cámara), que sube al periodo del mes actual. No ven carpetas ni descargan.
@@ -82,6 +82,7 @@ App web (PWA) de Jhon Faver Mendoza Javela para reemplazar WhatsApp al pasar las
 - [ ] Versión nativa Android con acceso por IP local.
 
 ## Historial
+- 2026-12-05 — Cámara más fluida: vista previa 1280×720 a 30 fps; la foto se toma con `takePhoto()` a la resolución máxima del sensor (`getPhotoCapabilities`).
 - 2026-12-05 — Cambiar de periodo (meses cercanos siempre visibles), botones de equipos editables en Ajustes (guardados en el script), subidas de compañeros en carpeta aparte con su nombre, **Mover** fotos entre carpetas. Script v4.
 - 2026-12-05 — **Periodos** Alturas / Suelo 1 / Suelo 2 (carpetas `Periodo/Día Sector`), botones de equipo en la cámara, descargar periodo completo. Script v3: rutas anidadas (`carpetaRuta_`), `rutaDe_`, `dentroDeRaiz_` hasta 4 niveles.
 - 2026-12-05 — **v2: rediseño por carpetas** (pestaña Carpetas, vista de carpeta con subida automática, íconos SVG, diseño más profesional), crearCarpeta y miniaturas por lote en el script, arreglo de caché.
