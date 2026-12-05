@@ -393,3 +393,17 @@ body.es-pc .solo-pc { display: inline-flex !important; }
 #acciones-seleccion .btn-peligro { border-color: #f5caca; }
 .visor-barra .cam-btn + .cam-btn { margin-left: -4px; }
 #acciones-seleccion #btn-bajar-sel { flex: 1.6; }
+
+/* ---------- Selección tipo galería ---------- */
+.foto img { -webkit-touch-callout: none; user-select: none; -webkit-user-drag: none; pointer-events: none; }
+.foto { -webkit-user-select: none; user-select: none; touch-action: manipulation; }
+body.seleccionando .barra { background: linear-gradient(135deg, #0f2a4a, #173a63); }
+.barra-sel { display: flex; gap: 4px; max-width: 640px; margin: 0 auto; }
+.accion-sel {
+  flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px;
+  padding: 8px 4px; border: 0; border-radius: 12px; background: none;
+  color: var(--azul-800); font-size: .8rem; font-weight: 600; cursor: pointer;
+}
+.accion-sel:active:not(:disabled) { background: var(--azul-50); }
+.accion-sel:disabled { opacity: .35; cursor: default; }
+.accion-sel.peligro { color: var(--rojo); }

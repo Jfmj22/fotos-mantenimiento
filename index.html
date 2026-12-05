@@ -8,7 +8,7 @@
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icons/icono.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
-  <link rel="stylesheet" href="css/estilos.css?v=8">
+  <link rel="stylesheet" href="css/estilos.css?v=9">
 </head>
 <body>
   <p id="aviso-escritorio" class="aviso-escritorio oculto">
@@ -57,11 +57,13 @@
   <section id="vista-carpeta" class="vista oculto">
     <header class="barra">
       <button id="btn-volver" class="btn-icono" aria-label="Volver"><i data-ico="atras"></i></button>
+      <button id="btn-cancelar-sel" class="btn-icono oculto" aria-label="Salir de la selección"><i data-ico="cerrar"></i></button>
       <div class="barra-titulo">
         <h1 id="carpeta-titulo">Carpeta</h1>
         <p id="carpeta-sub"></p>
       </div>
       <button id="btn-seleccionar" class="btn-icono" aria-label="Seleccionar"><i data-ico="seleccionar"></i></button>
+      <button id="btn-todas" class="btn-icono oculto" aria-label="Seleccionar todas"><i data-ico="todas"></i></button>
     </header>
     <div class="contenido">
       <div id="estado-subida" class="estado-subida oculto"></div>
@@ -80,12 +82,11 @@
         <button id="btn-camara" class="btn btn-primario"><i data-ico="camara"></i><span>Cámara</span></button>
         <button id="btn-zip" class="btn btn-secundario solo-pc"><i data-ico="descargar"></i><span>Descargar todo</span></button>
       </div>
-      <div id="acciones-seleccion" class="acciones oculto">
-        <button id="btn-cancelar-sel" class="btn btn-secundario btn-solo-icono" aria-label="Cancelar"><i data-ico="cerrar"></i></button>
-        <button id="btn-todas" class="btn btn-secundario">Todas</button>
-        <button id="btn-mover-sel" class="btn btn-secundario btn-solo-icono" aria-label="Mover" title="Mover" disabled><i data-ico="mover"></i></button>
-        <button id="btn-borrar-sel" class="btn btn-peligro btn-solo-icono" aria-label="Eliminar" title="Eliminar" disabled><i data-ico="basura"></i></button>
-        <button id="btn-bajar-sel" class="btn btn-primario" disabled><i data-ico="descargar"></i><span>Descargar</span></button>
+      <div id="acciones-seleccion" class="barra-sel oculto">
+        <button id="btn-compartir-sel" class="accion-sel"><i data-ico="compartir"></i><span>Compartir</span></button>
+        <button id="btn-mover-sel" class="accion-sel"><i data-ico="mover"></i><span>Mover</span></button>
+        <button id="btn-bajar-sel" class="accion-sel"><i data-ico="descargar"></i><span>Descargar</span></button>
+        <button id="btn-borrar-sel" class="accion-sel peligro"><i data-ico="basura"></i><span>Eliminar</span></button>
       </div>
       <input id="in-camara" type="file" accept="image/*" capture="environment" hidden>
     </footer>
@@ -190,11 +191,25 @@
     </div>
   </div>
 
+  <!-- ============ COMPARTIR (las fotos ya descargadas) ============ -->
+  <div id="modal-compartir" class="modal oculto">
+    <div class="hoja">
+      <div class="hoja-asa"></div>
+      <h2 id="compartir-titulo">Fotos listas</h2>
+      <p class="ayuda">Toca Compartir y escoge WhatsApp, correo u otra app.</p>
+      <div class="hoja-botones">
+        <button type="button" class="btn btn-secundario" data-cerrar>Cancelar</button>
+        <button id="btn-compartir-ya" type="button" class="btn btn-primario"><i data-ico="compartir"></i><span>Compartir</span></button>
+      </div>
+    </div>
+  </div>
+
   <!-- ============ VISOR DE FOTO ============ -->
   <div id="visor" class="visor oculto">
     <div class="visor-barra">
       <button id="visor-cerrar" class="cam-btn" aria-label="Cerrar"><i data-ico="cerrar"></i></button>
       <span id="visor-nombre"></span>
+      <button id="visor-compartir" class="cam-btn" aria-label="Compartir"><i data-ico="compartir"></i></button>
       <button id="visor-borrar" class="cam-btn" aria-label="Eliminar"><i data-ico="basura"></i></button>
       <button id="visor-bajar" class="cam-btn" aria-label="Descargar"><i data-ico="descargar"></i></button>
     </div>
@@ -222,6 +237,6 @@
   <div id="aviso" class="aviso oculto"></div>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" defer></script>
-  <script type="module" src="js/app.js?v=8"></script>
+  <script type="module" src="js/app.js?v=9"></script>
 </body>
 </html>

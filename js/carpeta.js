@@ -2,7 +2,7 @@
 // cámara, galería, selección y descarga.
 import { llamar } from './api.js';
 import { icono } from './iconos.js';
-import { $, escapar, aviso, partirNombre, descargarBlob } from './util.js';
+import { $, escapar, aviso, partirNombre, descargarBlob, enParalelo, abrirModal, cerrarModal } from './util.js';
 import { agregarFotos, itemsDe, resumen, reintentar, suscribir } from './cola.js';
 import { camaraDisponible, abrirCamara } from './camara.js';
 import { descargarFotos, bajarUna } from './descargar.js';
@@ -44,6 +44,7 @@ export async function abrirCarpeta(id) {
 export function carpetaActual() { return actual; }
 
 function pintarCabecera() {
+  if (seleccion) return actualizarSeleccion();   // en selección la barra muestra el conteo
   const { titulo, fecha } = partirNombre(actual.nombre || 'Carpeta');
   $('#carpeta-titulo').textContent = titulo;
   const ruta = (actual.nombre || '').split('/');
@@ -134,10 +135,13 @@ function alCambiarCola() {
 
 /* ---------- Selección y descarga ---------- */
 
-function entrarSeleccion() {
-  seleccion = new Set();
+function entrarSeleccion(idInicial) {
+  seleccion = new Set(idInicial ? [idInicial] : []);
   $('#acciones-normal').classList.add('oculto');
   $('#acciones-seleccion').classList.remove('oculto');
+  ['#btn-volver', '#btn-seleccionar'].forEach((x) => $(x).classList.add('oculto'));
+  ['#btn-cancelar-sel', '#btn-todas'].forEach((x) => $(x).classList.remove('oculto'));
+  document.body.classList.add('seleccionando');
   pintar();
   actualizarSeleccion();
 }
@@ -146,14 +150,52 @@ function salirSeleccion() {
   seleccion = null;
   $('#acciones-normal').classList.remove('oculto');
   $('#acciones-seleccion').classList.add('oculto');
+  ['#btn-volver', '#btn-seleccionar'].forEach((x) => $(x).classList.remove('oculto'));
+  ['#btn-cancelar-sel', '#btn-todas'].forEach((x) => $(x).classList.add('oculto'));
+  document.body.classList.remove('seleccionando');
+  if (actual) pintarCabecera();
 }
 
 function actualizarSeleccion() {
   const n = seleccion?.size || 0;
-  $('#btn-bajar-sel').disabled = !n;
-  $('#btn-mover-sel').disabled = !n;
-  $('#btn-borrar-sel').disabled = !n;
-  $('#btn-bajar-sel span').textContent = n ? `Descargar (${n})` : 'Descargar';
+  ['#btn-compartir-sel', '#btn-mover-sel', '#btn-bajar-sel', '#btn-borrar-sel'].forEach((x) => ($(x).disabled = !n));
+  $('#carpeta-titulo').textContent = n ? `${n} ${n === 1 ? 'seleccionada' : 'seleccionadas'}` : 'Toca las fotos';
+  $('#carpeta-sub').textContent = n ? 'Compartir, mover, descargar o eliminar' : 'para seleccionarlas';
+}
+
+function alternar(id) {
+  seleccion.has(id) ? seleccion.delete(id) : seleccion.add(id);
+  const b = document.querySelector(`.foto[data-id="${id}"]`);
+  if (b) {
+    b.classList.toggle('marcada', seleccion.has(id));
+    b.querySelector('.foto-check')?.classList.toggle('on', seleccion.has(id));
+  }
+  actualizarSeleccion();
+}
+
+/* ---------- Compartir (WhatsApp, correo…) ---------- */
+
+// Las fotos se bajan primero; luego un botón abre el menú de compartir
+// (el celular exige que compartir salga de un toque reciente).
+let paraCompartir = null;
+
+async function compartir(lista) {
+  if (!lista.length) return;
+  if (!navigator.canShare) return descargar(lista);   // PC sin compartir: se descargan
+  try {
+    const archivosListos = [];
+    let k = 0;
+    await enParalelo(lista, 3, async (a) => {
+      const blob = a.blob || await bajarUna(a.id);
+      archivosListos.push(new File([blob], a.nombre, { type: blob.type || 'image/jpeg' }));
+      aviso(`Preparando ${++k} de ${lista.length}…`, 60000);
+    });
+    if (!navigator.canShare({ files: archivosListos })) { aviso('Este celular no permite compartir fotos desde aquí', 4000); return; }
+    paraCompartir = archivosListos;
+    aviso('', 1);
+    $('#compartir-titulo').textContent = archivosListos.length === 1 ? 'Foto lista' : `${archivosListos.length} fotos listas`;
+    abrirModal('#modal-compartir');
+  } catch (err) { aviso(err.message, 5000); }
 }
 
 async function descargar(lista) {
@@ -263,15 +305,71 @@ export function iniciarCarpeta() {
   });
   $('#btn-zip').addEventListener('click', () => descargar(archivos));
 
-  $('#btn-seleccionar').addEventListener('click', () => (seleccion ? salirSeleccion() : entrarSeleccion(), pintar()));
+  $('#btn-seleccionar').addEventListener('click', () => entrarSeleccion());
   $('#btn-cancelar-sel').addEventListener('click', () => { salirSeleccion(); pintar(); });
   $('#btn-todas').addEventListener('click', () => {
-    archivos.forEach((a) => seleccion.add(a.id));
+    const todas = archivos.every((a) => seleccion.has(a.id));
+    seleccion = new Set(todas ? [] : archivos.map((a) => a.id));
     pintar(); actualizarSeleccion();
+  });
+  const elegidas = () => archivos.filter((a) => seleccion?.has(a.id));
+  $('#btn-bajar-sel').addEventListener('click', () => descargar(elegidas()));
+  $('#btn-compartir-sel').addEventListener('click', () => compartir(elegidas()));
+  $('#btn-compartir-ya').addEventListener('click', async () => {
+    const files = paraCompartir;
+    cerrarModal('#modal-compartir');
+    if (!files) return;
+    try { await navigator.share({ files }); } catch (err) { if (err.name !== 'AbortError') aviso('No se pudo compartir', 3000); }
+  });
+  $('#modal-compartir').addEventListener('click', (e) => {
+    if (e.target.closest('[data-cerrar]') || e.target.id === 'modal-compartir') cerrarModal('#modal-compartir');
+  });
+
+  // Mantener presionada una foto = empezar a seleccionar (como la galería).
+  let presion = null;
+  let ignorarClic = false;
+  const grilla = $('#grilla');
+  grilla.addEventListener('pointerdown', (e) => {
+    const b = e.target.closest('.foto[data-tipo="drive"]');
+    if (!b) return;
+    const x = e.clientX, y = e.clientY;
+    presion = { b, x, y, t: setTimeout(() => {
+      presion = null;
+      ignorarClic = true;
+      navigator.vibrate?.(25);
+      if (!seleccion) entrarSeleccion(b.dataset.id);
+      else if (!seleccion.has(b.dataset.id)) alternar(b.dataset.id);
+    }, 450) };
+  });
+  const cancelarPresion = () => { if (presion) { clearTimeout(presion.t); presion = null; } };
+  grilla.addEventListener('pointermove', (e) => {
+    if (presion && Math.hypot(e.clientX - presion.x, e.clientY - presion.y) > 10) cancelarPresion();
+  });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach((ev) => grilla.addEventListener(ev, cancelarPresion));
+  // Tras una pulsación larga, el clic que algunos celulares mandan al soltar
+  // se ignora; los siguientes toques funcionan normal.
+  grilla.addEventListener('pointerup', () => { if (ignorarClic) setTimeout(() => { ignorarClic = false; }, 60); });
+  grilla.addEventListener('contextmenu', (e) => e.preventDefault());
+
+  $('#grilla').addEventListener('click', (e) => {
+    if (ignorarClic) { ignorarClic = false; return; }
+    const b = e.target.closest('.foto');
+    if (!b) return;
+    const f = fotos().find((x) => x.id === b.dataset.id);
+    if (!f) return;
+    if (f.tipo === 'cola' && f.estado === 'error') return reintentar(actual.nombre);
+    if (seleccion) { if (f.tipo === 'drive') alternar(f.id); return; }
+    abrirVisor(f);
   });
   $('#btn-mover-sel').addEventListener('click', moverSeleccion);
   $('#btn-borrar-sel').addEventListener('click', async () => {
     if (await eliminar(archivos.filter((a) => seleccion.has(a.id)).map((a) => a.id))) { salirSeleccion(); pintar(); }
+  });
+  $('#visor-compartir').addEventListener('click', () => {
+    const f = visorFoto;
+    if (!f) return;
+    if (f.tipo !== 'drive') return aviso('Espera a que termine de subir');
+    compartir([{ id: f.id, nombre: f.nombre, blob: f.blob }]);
   });
   $('#visor-borrar').addEventListener('click', async () => {
     const f = visorFoto;
@@ -279,22 +377,7 @@ export function iniciarCarpeta() {
     if (f.tipo !== 'drive') return aviso('Espera a que termine de subir para eliminarla');
     if (await eliminar([f.id])) cerrarVisor();
   });
-  $('#btn-bajar-sel').addEventListener('click', () => descargar(archivos.filter((a) => seleccion.has(a.id))));
 
-  $('#grilla').addEventListener('click', (e) => {
-    const b = e.target.closest('.foto');
-    if (!b) return;
-    const f = fotos().find((x) => x.id === b.dataset.id);
-    if (!f) return;
-    if (f.tipo === 'cola' && f.estado === 'error') return reintentar(actual.nombre);
-    if (seleccion) {
-      if (f.tipo !== 'drive') return;
-      seleccion.has(f.id) ? seleccion.delete(f.id) : seleccion.add(f.id);
-      pintar(); actualizarSeleccion();
-      return;
-    }
-    abrirVisor(f);
-  });
   $('#estado-subida').addEventListener('click', (e) => {
     if (e.target.id === 'btn-reintentar') reintentar(actual.nombre);
   });

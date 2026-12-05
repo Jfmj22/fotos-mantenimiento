@@ -84,6 +84,7 @@ App web (PWA) de Jhon Faver Mendoza Javela para reemplazar WhatsApp al pasar las
 - [ ] Versión nativa Android con acceso por IP local.
 
 ## Historial
+- 2026-12-05 — **Selección tipo galería**: mantener presionada una foto (450 ms) entra a seleccionar; arriba "N seleccionadas" con ✕ y marcar todas; abajo Compartir / Mover / Descargar / Eliminar. **Compartir** (Web Share API): baja las fotos y abre una hoja con botón Compartir (el celular exige un toque reciente); en PC sin compartir, descarga. También Compartir en el visor. No requiere cambiar el script.
 - 2026-12-05 — **Eliminar fotos** (selección → 🗑 o desde el visor; a la papelera de Drive; si el script es viejo, se mueven a la carpeta "Papelera"). **Cola persistente**: lo que falta por subir se guarda en el celular y se retoma al abrir. Arreglo: las fotos de Drive no se podían seleccionar/mover porque el `tipo` (mime) pisaba `tipo: 'drive'`. Script v5.
 - 2026-12-05 — Ícono nuevo (túnel + cámara), también en la pantalla del PIN.
 - 2026-12-05 — Cámara más fluida: vista previa 1280×720 a 30 fps; la foto se toma con `takePhoto()` a la resolución máxima del sensor (`getPhotoCapabilities`).
