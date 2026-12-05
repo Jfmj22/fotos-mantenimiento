@@ -308,16 +308,17 @@ async function eliminar(ids, alEmpezar) {
   aviso(texto, 6000, definitivo ? null : { texto: 'Deshacer', fn: () => { deshacer = true; } });
 
   const fallidas = [];
+  let motivo = '';
   await enParalelo(partir(ids, 15), 3, async (lote) => {
     try {
       await llamar(definitivo ? 'eliminarDefinitivo' : 'eliminarArchivos', { ids: lote, carpetaId: carpeta.id });
-    } catch { fallidas.push(...lote); }
+    } catch (err) { fallidas.push(...lote); motivo = err.message; }
   });
   olvidarCarpetas();
 
   if (fallidas.length) {
     devolver(carpeta.id, quitadas.filter((a) => fallidas.includes(a.id)));
-    aviso(`No se pudieron eliminar ${fallidas.length}. Revisa la conexión e intenta de nuevo.`, 5000);
+    aviso(`No se pudieron eliminar ${fallidas.length}: ${motivo || 'sin conexión'}`, 9000);
   }
   if (deshacer) await deshacerEliminar(carpeta, quitadas.filter((a) => !fallidas.includes(a.id)));
   return true;
@@ -356,17 +357,18 @@ async function restaurar(ids) {
   pintar();
   aviso('Restaurando…', 60000);
   const fallidas = [];
+  let motivo = '';
   let destino = '';
   await enParalelo(partir(ids, 15), 3, async (lote) => {
     try {
       const r = await llamar('restaurarArchivos', { ids: lote, carpetaId: carpeta.id });
       destino = r.destino || destino;
-    } catch { fallidas.push(...lote); }
+    } catch (err) { fallidas.push(...lote); motivo = err.message; }
   });
   olvidarCarpetas();
   if (fallidas.length) {
     devolver(carpeta.id, quitadas.filter((a) => fallidas.includes(a.id)));
-    return aviso(`No se pudieron restaurar ${fallidas.length}`, 5000);
+    return aviso(`No se pudieron restaurar ${fallidas.length}: ${motivo || 'sin conexión'}`, 9000);
   }
   aviso(`✅ ${ids.length} ${ids.length === 1 ? 'foto restaurada' : 'fotos restauradas'} en "${partirNombre(destino).titulo}"`, 4000);
   if (!archivos.length && actual?.id === carpeta.id) location.hash = '#carpetas';

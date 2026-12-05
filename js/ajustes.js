@@ -1,6 +1,10 @@
 // Ajustes compartidos: botones de equipos de la cámara (se guardan en el
 // script de Google para que salgan igual en todos los equipos).
 import { llamar } from './api.js';
+import { SCRIPT_URL } from './config.js';
+
+// Versión del script que debe tener la app (sube cuando cambia Codigo.gs).
+export const VERSION_SCRIPT = 8;
 import { $, escapar } from './util.js';
 import { icono } from './iconos.js';
 import { usarEquipos, equiposActuales } from './periodos.js';
@@ -32,7 +36,20 @@ function pintar() {
     </div>`).join('');
 }
 
+async function revisarVersion() {
+  const el = $('#version-script');
+  el.textContent = 'Script de Google: revisando…';
+  try {
+    const r = await (await fetch(SCRIPT_URL)).json();
+    const v = Number(r.version || 0);
+    el.textContent = v >= VERSION_SCRIPT
+      ? `Script de Google: versión ${v} ✅`
+      : `Script de Google: versión ${v} ⚠️ falta actualizar a la ${VERSION_SCRIPT}`;
+  } catch { el.textContent = 'Script de Google: no responde'; }
+}
+
 export function mostrarAjustes() {
+  revisarVersion();
   document.querySelectorAll('#opciones-calidad input').forEach((i) => { i.checked = i.value === calidadGuardada(); });
   borrador = equiposActuales();
   $('#equipos-msg').textContent = '';
