@@ -25,6 +25,12 @@ function nombrePeriodo(anio, mes) {
   return `${anio}-${String(mes).padStart(2, '0')} · ${tipoDelMes(anio, mes).tipo}`;
 }
 
+// Periodo al que pertenece una fecha "AAAA-MM-DD".
+export function periodoDeFecha(fecha) {
+  const m = /^(\d{4})-(\d{2})/.exec(fecha || '');
+  return m ? nombrePeriodo(+m[1], +m[2]) : periodoActual();
+}
+
 export function periodoActual() {
   const d = new Date();
   return nombrePeriodo(d.getFullYear(), d.getMonth() + 1);

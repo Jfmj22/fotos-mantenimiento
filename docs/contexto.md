@@ -16,7 +16,7 @@ App web (PWA) de Jhon Faver Mendoza Javela para reemplazar WhatsApp al pasar las
 - Avance por equipos (cuántos llevo de cuántos): **pendiente**, el usuario no lo pidió por ahora.
 
 ### Cómo se usa (v2, organizada por carpetas)
-- **Carpetas** (pestaña principal): arriba los **periodos** (el del mes actual escogido), una tarjeta con el periodo (en PC: descargar periodo completo en ZIP con subcarpetas) y la lista de carpetas del periodo. El buscador busca en todos los periodos. Las carpetas sueltas de antes quedan en "Sin periodo". Botón naranja **Nueva carpeta** → periodo + sector → se crea `Periodo/AAAA-MM-DD Sector` y se abre.
+- **Carpetas** (pestaña principal): arriba los **periodos** (el del mes actual escogido), una tarjeta con el periodo (en PC: descargar periodo completo en ZIP con subcarpetas) y la lista de carpetas del periodo. El buscador busca en todos los periodos. Las carpetas sueltas de antes quedan en "Sin periodo". Botón naranja **Nueva carpeta** → **fecha del mantenimiento** (hoy por defecto, no deja fechas futuras; al cambiarla se escoge solo el periodo de ese mes) + periodo + sector → se crea `Periodo/AAAA-MM-DD Sector` (con la fecha escogida) y se abre.
 - **Dentro de una carpeta:** grilla de fotos (miniaturas de Drive) y abajo **Galería** y **Cámara**. Lo que se escoge o se toma **se sube solo** a esa carpeta (cola automática con reintentos). En PC además **Descargar todo** (ZIP). Botón ✔ arriba = modo selección para descargar algunas. Tocar una foto abre el visor (alta calidad + descargar).
 - **Cámara dentro de la app** (getUserMedia con vista previa liviana 1280×720@30 fps + ImageCapture.takePhoto a resolución completa del sensor, linterna si hay): cada foto se sube sola a la carpeta abierta. Esas fotos **no** quedan en la galería del teléfono.
 - **Compartir desde WhatsApp / Galería del teléfono** (con la app instalada): *Compartir → Fotos Mtto* → la app pregunta "¿Dónde guardo N fotos?" (carpeta existente o nueva) y las sube.
@@ -84,6 +84,7 @@ App web (PWA) de Jhon Faver Mendoza Javela para reemplazar WhatsApp al pasar las
 - [ ] Versión nativa Android con acceso por IP local.
 
 ## Historial
+- 2026-12-05 — Fecha del mantenimiento al crear carpeta (`periodoDeFecha` en `periodos.js`).
 - 2026-12-05 — **Selección tipo galería**: mantener presionada una foto (450 ms) entra a seleccionar; arriba "N seleccionadas" con ✕ y marcar todas; abajo Compartir / Mover / Descargar / Eliminar. **Compartir** (Web Share API): baja las fotos y abre una hoja con botón Compartir (el celular exige un toque reciente); en PC sin compartir, descarga. También Compartir en el visor. No requiere cambiar el script.
 - 2026-12-05 — **Eliminar fotos** (selección → 🗑 o desde el visor; a la papelera de Drive; si el script es viejo, se mueven a la carpeta "Papelera"). **Cola persistente**: lo que falta por subir se guarda en el celular y se retoma al abrir. Arreglo: las fotos de Drive no se podían seleccionar/mover porque el `tipo` (mime) pisaba `tipo: 'drive'`. Script v5.
 - 2026-12-05 — Ícono nuevo (túnel + cámara), también en la pantalla del PIN.

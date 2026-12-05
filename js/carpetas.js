@@ -4,7 +4,7 @@
 import { llamar } from './api.js';
 import { icono } from './iconos.js';
 import { $, escapar, fechaHoy, partirNombre, abrirModal, cerrarModal, aviso } from './util.js';
-import { periodoActual, periodosCercanos, infoPeriodo, COMPANEROS } from './periodos.js';
+import { periodoActual, periodosCercanos, periodoDeFecha, infoPeriodo, COMPANEROS } from './periodos.js';
 import { descargarFotos } from './descargar.js';
 
 let datos = null;              // { periodos: [{id,nombre}], carpetas: [{id,nombre,periodo,fecha}] }
@@ -25,8 +25,8 @@ export function buscarCarpeta(id) {
 
 export function olvidarCarpetas() { datos = null; }
 
-async function crear(sector, periodo) {
-  const ruta = `${periodo}/${fechaHoy()} ${sector.trim()}`;
+async function crear(sector, periodo, fecha) {
+  const ruta = `${periodo}/${fecha || fechaHoy()} ${sector.trim()}`;
   const c = await llamar('crearCarpeta', { nombre: ruta });
   guardarReciente(sector.trim());
   if (datos && !datos.carpetas.some((x) => x.id === c.id)) {
@@ -152,19 +152,24 @@ let alCrear = null;
 let periodoNueva = periodoActual();
 
 function pintarPeriodoNueva() {
-  const opciones = periodosDeMes();
+  const opciones = [...new Set([...periodosDeMes(), periodoNueva])].sort((a, b) => b.localeCompare(a));
   $('#periodo-nueva').innerHTML = opciones.map((p) => {
     const i = infoPeriodo(p);
     return `<button type="button" class="periodo-chip ${p === periodoNueva ? 'activo' : ''}" data-p="${escapar(p)}">
       <small>${escapar(i.mes)}</small><b>${escapar(i.tipo)}</b></button>`;
   }).join('');
   const v = $('#nombre-nueva').value.trim();
-  $('#vista-previa-nueva').textContent = v ? `${fechaHoy()} ${v}` : '—';
+  const f = $('#fecha-nueva').value || fechaHoy();
+  $('#vista-previa-nueva').textContent = v ? `${f} ${v}` : '—';
 }
 
 export function pedirNuevaCarpeta(callback) {
   alCrear = callback;
+  // Fecha: hoy por defecto (se puede cambiar si el mantenimiento fue otro día).
+  $('#fecha-nueva').value = fechaHoy();
+  $('#fecha-nueva').max = fechaHoy();
   periodoNueva = periodoSel && periodoSel !== COMPANEROS ? periodoSel : periodoActual();
+  if (periodoNueva === periodoActual()) periodoNueva = periodoDeFecha(fechaHoy());
   $('#nombre-nueva').value = '';
   $('#recientes').innerHTML = recientes().map((n) => `<button type="button" class="chip">${escapar(n)}</button>`).join('');
   pintarPeriodoNueva();
@@ -227,6 +232,11 @@ export function iniciarCarpetas(abrir) {
     if (b) { periodoNueva = b.dataset.p; pintarPeriodoNueva(); }
   });
   $('#nombre-nueva').addEventListener('input', pintarPeriodoNueva);
+  // Al cambiar la fecha, se escoge solo el periodo de ese mes.
+  $('#fecha-nueva').addEventListener('change', () => {
+    periodoNueva = periodoDeFecha($('#fecha-nueva').value);
+    pintarPeriodoNueva();
+  });
   $('#recientes').addEventListener('click', (e) => {
     if (!e.target.classList.contains('chip')) return;
     $('#nombre-nueva').value = e.target.textContent;
@@ -243,7 +253,7 @@ export function iniciarCarpetas(abrir) {
     boton.disabled = true;
     boton.textContent = 'Creando…';
     try {
-      const c = await crear(v, periodoNueva);
+      const c = await crear(v, periodoNueva, $('#fecha-nueva').value);
       periodoSel = periodoNueva;
       cerrarModal('#modal-nueva');
       pintarLista();

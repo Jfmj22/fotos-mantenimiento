@@ -8,7 +8,7 @@
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icons/icono.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
-  <link rel="stylesheet" href="css/estilos.css?v=9">
+  <link rel="stylesheet" href="css/estilos.css?v=10">
 </head>
 <body>
   <p id="aviso-escritorio" class="aviso-escritorio oculto">
@@ -167,6 +167,8 @@
     <form id="form-nueva" class="hoja">
       <div class="hoja-asa"></div>
       <h2>Nueva carpeta</h2>
+      <label for="fecha-nueva">Fecha del mantenimiento</label>
+      <input id="fecha-nueva" type="date" required>
       <label>Periodo</label>
       <div id="periodo-nueva" class="periodos en-hoja"></div>
       <label for="nombre-nueva">Sector o lugar</label>
@@ -237,6 +239,6 @@
   <div id="aviso" class="aviso oculto"></div>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" defer></script>
-  <script type="module" src="js/app.js?v=9"></script>
+  <script type="module" src="js/app.js?v=10"></script>
 </body>
 </html>
