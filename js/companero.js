@@ -19,9 +19,9 @@ function pintar() {
   const c = carpeta();
   $('#carpeta-comp').textContent = c ? c.replace('/', ' › ') : '—';
   const items = c ? itemsDe(c) : [];
-  const pendientes = enEspera.map((f) => ({ url: URL.createObjectURL(f), estado: 'espera' }));
+  const pendientes = enEspera.map((f) => ({ mini: '', estado: 'espera' }));
   $('#grilla-comp').innerHTML = [...pendientes, ...items].map((i) => `
-    <div class="foto"><img src="${escapar(i.url)}" alt="">
+    <div class="foto">${i.mini ? `<img src="${escapar(i.mini)}" alt="" decoding="async">` : ''}
       ${i.estado !== 'ok' ? `<span class="foto-estado ${i.estado}">${i.estado === 'error' ? icono('alerta') : '<span class="giro claro"></span>'}</span>` : ''}
     </div>`).join('');
   const el = $('#estado-comp');

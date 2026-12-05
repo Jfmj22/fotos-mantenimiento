@@ -31,5 +31,15 @@ export async function borrarPendiente(clave) {
 }
 
 export async function leerPendientes() {
-  try { return await esperar((await tabla('readonly')).getAll()); } catch { return []; }
+  try {
+    const todos = await esperar((await tabla('readonly')).getAll());
+    return todos.filter((r) => r.clave !== AJUSTES);   // '__ajustes' es del trabajador
+  } catch { return []; }
+}
+
+// PIN y URL vigentes para el trabajador de fondo (por si cambias el PIN
+// mientras hay fotos pendientes).
+export const AJUSTES = '__ajustes';
+export async function guardarAjustesSubida(pin, url) {
+  try { await esperar((await tabla('readwrite')).put({ clave: AJUSTES, pin, url })); } catch { }
 }

@@ -2,7 +2,7 @@
 // Siempre intenta primero la red SIN la caché HTTP del navegador (así no
 // se mezclan archivos viejos y nuevos) y si no hay conexión usa la copia
 // guardada. Las llamadas a Google no pasan por aquí.
-const CACHE = 'fotos-mtto-v12';
+const CACHE = 'fotos-mtto-v13';
 const ARCHIVOS = [
   './', 'index.html', 'css/estilos.css', 'manifest.json', 'icons/icon-192.png', 'icons/icono.svg',
   'js/app.js', 'js/api.js', 'js/config.js', 'js/pin.js', 'js/util.js', 'js/iconos.js',
@@ -56,4 +56,124 @@ self.addEventListener('fetch', (e) => {
       })
       .catch(() => caches.match(e.request, { ignoreSearch: true }))
   );
+});
+
+/* =====================================================================
+   SUBIDA DE FOTOS EN SEGUNDO PLANO
+   La app guarda cada foto en IndexedDB ("fotos-mtto" / "pendientes") y
+   avisa aquí. Este trabajador las sube a Google sin bloquear la pantalla,
+   sigue un rato aunque se minimice la app y, con Background Sync, Chrome
+   lo despierta cuando hay internet aunque la app esté cerrada.
+   ===================================================================== */
+const BD = 'fotos-mtto';
+const TABLA = 'pendientes';
+const AJUSTES = '__ajustes';
+const SIMULTANEAS = 2;
+const REINTENTOS = 3;
+
+function abrirBD() {
+  return new Promise((res, rej) => {
+    const r = indexedDB.open(BD, 1);
+    r.onupgradeneeded = () => r.result.createObjectStore(TABLA, { keyPath: 'clave' });
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => rej(r.error);
+  });
+}
+
+async function bd(modo, accion) {
+  const db = await abrirBD();
+  return new Promise((res, rej) => {
+    const tx = db.transaction(TABLA, modo);
+    const req = accion(tx.objectStore(TABLA));
+    tx.oncomplete = () => res(req && req.result);
+    tx.onerror = () => rej(tx.error);
+  });
+}
+
+const leerTodos = () => bd('readonly', (t) => t.getAll());
+const borrarRegistro = (k) => bd('readwrite', (t) => t.delete(k));
+const guardarRegistro = (r) => bd('readwrite', (t) => t.put(r));
+
+// Base64 por pedazos (btoa no aguanta cadenas gigantes de una vez).
+async function aBase64(blob) {
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  let s = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+
+async function avisarApp(msg) {
+  const ventanas = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+  ventanas.forEach((v) => v.postMessage(msg));
+}
+
+const pausa = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function subirRegistro(r, ajustes) {
+  for (let intento = 1; intento <= REINTENTOS; intento++) {
+    try {
+      avisarApp({ tipo: 'subida', clave: r.clave, estado: 'subiendo' });
+      const datos = await aBase64(r.archivo);
+      const resp = await fetch((ajustes && ajustes.url) || r.url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({
+          accion: 'subir', pin: (ajustes && ajustes.pin) || r.pin,
+          carpeta: r.carpeta, nombre: r.nombre, tipo: r.tipo || 'image/jpeg', tamano: r.archivo.size, datos,
+        }),
+      });
+      const j = await resp.json();
+      if (!j.ok) throw new Error(j.error || 'Error del servidor');
+      await borrarRegistro(r.clave);
+      avisarApp({ tipo: 'subida', clave: r.clave, estado: 'ok', fileId: j.id });
+      return;
+    } catch (err) {
+      const msg = String((err && err.message) || err);
+      if (/PIN incorrecto|Demasiados intentos/.test(msg) || intento === REINTENTOS) {
+        r.estado = 'error';
+        r.error = /Failed to fetch|NetworkError|Load failed/.test(msg) ? 'Sin conexión' : msg;
+        await guardarRegistro(r);
+        avisarApp({ tipo: 'subida', clave: r.clave, estado: 'error', error: r.error });
+        return;
+      }
+      await pausa(2000 * intento);
+    }
+  }
+}
+
+async function correrCola() {
+  for (;;) {
+    const todos = await leerTodos();
+    const ajustes = todos.find((r) => r.clave === AJUSTES);
+    const pendientes = todos.filter((r) => r.clave !== AJUSTES && r.estado !== 'error');
+    if (!pendientes.length) return;
+    let i = 0;
+    await Promise.all(Array.from({ length: Math.min(SIMULTANEAS, pendientes.length) }, async () => {
+      while (i < pendientes.length) await subirRegistro(pendientes[i++], ajustes);
+    }));
+  }
+}
+
+// Una sola cola a la vez, aunque lleguen varios avisos.
+let enCurso = null;
+function procesarCola() {
+  if (!enCurso) enCurso = correrCola().catch(() => {}).finally(() => { enCurso = null; });
+  return enCurso;
+}
+
+async function reintentarErrores() {
+  const todos = await leerTodos();
+  await Promise.all(todos.filter((r) => r.estado === 'error').map((r) => { r.estado = 'espera'; r.error = ''; return guardarRegistro(r); }));
+}
+
+self.addEventListener('message', (e) => {
+  const tipo = e.data && e.data.tipo;
+  if (tipo === 'procesar') e.waitUntil(procesarCola());
+  if (tipo === 'reintentar') e.waitUntil(reintentarErrores().then(procesarCola));
+});
+
+// Background Sync: Chrome despierta al trabajador cuando hay internet,
+// aunque la app esté cerrada.
+self.addEventListener('sync', (e) => {
+  if (e.tag === 'subir-fotos') e.waitUntil(reintentarErrores().then(procesarCola));
 });

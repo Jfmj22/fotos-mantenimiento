@@ -11,7 +11,8 @@ import { equiposDe, infoPeriodo } from './periodos.js';
 
 let actual = null;          // { id, nombre }
 let archivos = [];          // de Drive: { id, nombre, tamano }
-const miniaturas = new Map(); // id → src
+const miniaturas = new Map(); // id → src (miniatura liviana)
+const completas = new Map();  // id → foto completa local (las subidas en esta sesión)
 let seleccion = null;       // Set de ids cuando está en modo selección
 let cargaId = 0;
 
@@ -60,7 +61,7 @@ function fotos() {
   const enDrive = new Set(archivos.map((a) => a.id));
   for (const c of itemsDe(actual.nombre)) {
     if (c.estado === 'ok' && enDrive.has(c.fileId)) continue;
-    lista.push({ tipo: 'cola', id: c.fileId || 'c' + c.id, nombre: c.nombre, estado: c.estado, url: c.url, colaId: c.id });
+    lista.push({ tipo: 'cola', id: c.fileId || 'c' + c.id, nombre: c.nombre, estado: c.estado, url: c.url, mini: c.mini, colaId: c.id });
   }
   return lista;
 }
@@ -70,13 +71,13 @@ function pintar() {
   const lista = fotos();
   $('#carpeta-vacia').classList.toggle('oculto', lista.length > 0);
   $('#grilla').innerHTML = lista.map((f) => {
-    const src = f.tipo === 'cola' ? f.url : miniaturas.get(f.id);
+    const src = f.tipo === 'cola' ? f.mini : miniaturas.get(f.id);
     const marca = f.tipo === 'cola' && f.estado !== 'ok'
       ? `<span class="foto-estado ${f.estado}">${f.estado === 'error' ? icono('alerta') : '<span class="giro claro"></span>'}</span>`
       : '';
     const sel = seleccion ? `<span class="foto-check ${seleccion.has(f.id) ? 'on' : ''}">${icono('check')}</span>` : '';
     return `<button class="foto ${seleccion?.has(f.id) ? 'marcada' : ''}" data-id="${f.id}" data-tipo="${f.tipo}">
-        ${src ? `<img src="${src}" alt="" loading="lazy">` : `<span class="foto-vacia">${icono('imagen')}</span>`}
+        ${src ? `<img src="${src}" alt="" loading="lazy" decoding="async">` : `<span class="foto-vacia">${icono('imagen')}</span>`}
         ${marca}${sel}
       </button>`;
   }).join('');
@@ -124,8 +125,10 @@ function alCambiarCola() {
   for (const c of itemsDe(actual.nombre)) {
     if (c.estado === 'ok' && c.fileId && !ids.has(c.fileId)) {
       archivos.push({ id: c.fileId, nombre: c.nombre, tamano: c.archivo.size });
-      miniaturas.set(c.fileId, c.url);
+      completas.set(c.fileId, c.url);
     }
+    // La miniatura liviana puede llegar un poco después.
+    if (c.fileId && c.mini && !miniaturas.has(c.fileId)) miniaturas.set(c.fileId, c.mini);
   }
   pintarCabecera();
   pintar();
@@ -257,6 +260,7 @@ let visorFoto = null;
 async function abrirVisor(f) {
   visorFoto = f;
   const img = $('#visor-img');
+  if (!f.url && completas.has(f.id)) f.url = completas.get(f.id);
   img.src = f.url || miniaturas.get(f.id) || '';
   $('#visor-nombre').textContent = f.nombre;
   $('#visor-estado').textContent = '';

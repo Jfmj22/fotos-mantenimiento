@@ -42,7 +42,8 @@ App web (PWA) de Jhon Faver Mendoza Javela para reemplazar WhatsApp al pasar las
 | `js/ajustes.js` | Editor de botones de equipos; `cargarConfig()` al entrar |
 | `js/periodos.js` | Ciclo Alturas/Suelo 1/Suelo 2: periodo actual, nombres, equipos por tipo |
 | `js/carpeta.js` | Vista de una carpeta: grilla, miniaturas por lotes, galería/cámara, selección, ZIP, visor |
-| `js/cola.js` | Cola de subida automática (por carpeta), reintentos, wake lock; **guarda pendientes en IndexedDB** y los retoma al abrir (`restaurarPendientes`); reintenta al volver a la app o recuperar internet |
+| `js/cola.js` | **v3: subida en segundo plano.** Guarda cada foto en IndexedDB y avisa al service worker, que sube (2 a la vez, 3 reintentos), sigue con la app minimizada y, con Background Sync (`subir-fotos`), Chrome lo despierta con internet aunque la app esté cerrada. La página solo recibe mensajes `{tipo:'subida', clave, estado, fileId}`. Miniaturas livianas (360 px con `createImageBitmap`) para que la grilla no se ponga lenta. Si no hay service worker, sube desde la página (respaldo). |
+| `js/cola.js (antes)` | Cola de subida automática (por carpeta), reintentos, wake lock; **guarda pendientes en IndexedDB** y los retoma al abrir (`restaurarPendientes`); reintenta al volver a la app o recuperar internet |
 | `js/camara.js` | Cámara en pantalla completa: disparador, linterna, última foto |
 | `js/companero.js` | Pantalla de compañeros (solo subir) |
 | `js/compartidos.js` | Lee/borra las fotos que dejó el service worker al compartir |
@@ -53,7 +54,8 @@ App web (PWA) de Jhon Faver Mendoza Javela para reemplazar WhatsApp al pasar las
 | `js/iconos.js` | Íconos SVG de línea (estilo Lucide); `<i data-ico="nombre">` en el HTML |
 | `js/util.js` | Utilidades: fechas, avisos, hojas, descargas, `enParalelo` |
 | `icons/` | Ícono elegido: arco de túnel naranja + cámara blanca sobre azul (`icono.svg`; PNG 192/512 y `icon-maskable-512.png`) |
-| `sw.js` / `manifest.json` | PWA: red primero **sin caché HTTP** (`cache: 'no-cache'`), share target |
+| `sw.js` / `manifest.json` | (además) **trabajador de subida**: lee `fotos-mtto/pendientes` de IndexedDB, usa el PIN/URL del registro `__ajustes`, base64 por pedazos, borra el registro al subir |
+| `sw.js` / `manifest.json` (PWA) | PWA: red primero **sin caché HTTP** (`cache: 'no-cache'`), share target |
 | `apps-script/Codigo.gs` | Servidor en Google (copiar y pegar en script.google.com) |
 | `docs/instalacion.md` | Guía de instalación |
 
@@ -84,6 +86,7 @@ App web (PWA) de Jhon Faver Mendoza Javela para reemplazar WhatsApp al pasar las
 - [ ] Versión nativa Android con acceso por IP local.
 
 ## Historial
+- 2026-12-05 — **Subidas en segundo plano** desde el service worker + Background Sync; miniaturas livianas; avisos agrupados por cuadro. Probado: pantalla fluida (cuadros de ~17 ms) y las fotos terminaron de subir con la app cerrada.
 - 2026-12-05 — Fecha del mantenimiento al crear carpeta (`periodoDeFecha` en `periodos.js`).
 - 2026-12-05 — **Selección tipo galería**: mantener presionada una foto (450 ms) entra a seleccionar; arriba "N seleccionadas" con ✕ y marcar todas; abajo Compartir / Mover / Descargar / Eliminar. **Compartir** (Web Share API): baja las fotos y abre una hoja con botón Compartir (el celular exige un toque reciente); en PC sin compartir, descarga. También Compartir en el visor. No requiere cambiar el script.
 - 2026-12-05 — **Eliminar fotos** (selección → 🗑 o desde el visor; a la papelera de Drive; si el script es viejo, se mueven a la carpeta "Papelera"). **Cola persistente**: lo que falta por subir se guarda en el celular y se retoma al abrir. Arreglo: las fotos de Drive no se podían seleccionar/mover porque el `tipo` (mime) pisaba `tipo: 'drive'`. Script v5.

@@ -1,17 +1,29 @@
-// Cola de subida: las fotos se suben solas apenas se agregan, cada una a
-// su carpeta. Las vistas se suscriben para mostrar el avance.
+// Cola de subida. Las fotos se guardan en el celular (IndexedDB) y las sube
+// el service worker (sw.js) en SEGUNDO PLANO: la pantalla queda fluida y la
+// subida sigue aunque se minimice la app; si Android la cierra, Chrome la
+// retoma con "Background Sync" cuando hay internet.
+// Si no hay service worker (raro), se sube desde la página como respaldo.
 import { llamarConProgreso, aBase64 } from './api.js';
-import { SUBIDAS_SIMULTANEAS, REINTENTOS } from './config.js';
+import { SCRIPT_URL, SUBIDAS_SIMULTANEAS, REINTENTOS } from './config.js';
 import { enParalelo } from './util.js';
-import { guardarPendiente, borrarPendiente, leerPendientes } from './db.js';
+import { obtenerPin } from './pin.js';
+import { guardarPendiente, borrarPendiente, leerPendientes, guardarAjustesSubida } from './db.js';
 
-let items = [];   // { id, clave, archivo, nombre, carpeta, estado, error, url, fileId }
+// item: { id, clave, archivo, nombre, carpeta, estado, error, url, mini, fileId }
+//   url = foto completa (visor), mini = miniatura liviana (grilla)
+let items = [];
 let activo = false;
 let siguienteId = 1;
 const oyentes = new Set();
 
 export function suscribir(fn) { oyentes.add(fn); return () => oyentes.delete(fn); }
-function avisar() { oyentes.forEach((fn) => fn()); }
+let avisoPendiente = false;
+function avisar() {
+  // Agrupa avisos seguidos en un solo repintado.
+  if (avisoPendiente) return;
+  avisoPendiente = true;
+  requestAnimationFrame(() => { avisoPendiente = false; oyentes.forEach((fn) => fn()); manejarPantalla(); });
+}
 
 export function esFoto(archivo) {
   return archivo.type ? archivo.type.startsWith('image/') : /\.(jpe?g|png|heic|heif|webp)$/i.test(archivo.name);
@@ -23,9 +35,45 @@ function nombreCamara(ext = 'jpg') {
   return `foto_${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}_${p(d.getMilliseconds(), 3)}.${ext}`;
 }
 
+/* ---------- Miniaturas livianas ---------- */
+
+// Reduce la foto a ~360 px para la grilla (decodificar 100 fotos de 12 MP
+// a tamaño completo es lo que pone lenta la pantalla).
+const colaMinis = [];
+let haciendoMinis = false;
+async function hacerMinis() {
+  if (haciendoMinis) return;
+  haciendoMinis = true;
+  while (colaMinis.length) {
+    const it = colaMinis.shift();
+    try {
+      const bmp = await createImageBitmap(it.archivo, { resizeWidth: 360, resizeQuality: 'low' });
+      const lienzo = document.createElement('canvas');
+      lienzo.width = bmp.width; lienzo.height = bmp.height;
+      lienzo.getContext('2d').drawImage(bmp, 0, 0);
+      bmp.close?.();
+      const blob = await new Promise((r) => lienzo.toBlob(r, 'image/jpeg', 0.7));
+      it.mini = URL.createObjectURL(blob);
+    } catch { it.mini = it.url; }
+    avisar();
+  }
+  haciendoMinis = false;
+}
+
+function nuevoItem(datos) {
+  const item = { id: siguienteId++, error: '', fileId: null, mini: '', ...datos };
+  item.url = URL.createObjectURL(item.archivo);
+  items.push(item);
+  colaMinis.push(item);
+  hacerMinis();
+  return item;
+}
+
+/* ---------- Agregar ---------- */
+
 // Agrega fotos a la cola de una carpeta y empieza a subir. Devuelve cuántas agregó.
 export function agregarFotos(archivos, carpeta, { deCamara = false } = {}) {
-  let n = 0;
+  const nuevos = [];
   for (const archivo of archivos) {
     if (!esFoto(archivo)) continue;
     let nombre = archivo.name || 'foto.jpg';
@@ -34,17 +82,19 @@ export function agregarFotos(archivos, carpeta, { deCamara = false } = {}) {
       nombre = nombreCamara((nombre.split('.').pop() || 'jpg').toLowerCase());
     }
     if (items.some((c) => c.carpeta === carpeta && c.nombre === nombre && c.archivo.size === archivo.size)) continue;
-    const item = {
-      id: siguienteId++, clave: `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
-      archivo, nombre, carpeta, estado: 'espera', error: '', url: URL.createObjectURL(archivo), fileId: null,
-    };
-    items.push(item);
-    // Se guarda en el celular hasta que termine de subir.
-    guardarPendiente({ clave: item.clave, carpeta, nombre, tipo: archivo.type, archivo, creado: Date.now() });
-    n++;
+    nuevos.push(nuevoItem({
+      clave: `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+      archivo, nombre, carpeta, estado: 'espera',
+    }));
   }
-  if (n) { avisar(); procesar(); }
-  return n;
+  if (!nuevos.length) return 0;
+  avisar();
+  // Se guardan en el celular y luego se avisa al trabajador de fondo.
+  Promise.all(nuevos.map((c) => guardarPendiente({
+    clave: c.clave, carpeta: c.carpeta, nombre: c.nombre, tipo: c.archivo.type, archivo: c.archivo,
+    estado: 'espera', pin: obtenerPin(), url: SCRIPT_URL, creado: Date.now(),
+  }))).then(pedirSubida);
+  return nuevos.length;
 }
 
 export function itemsDe(carpeta) { return items.filter((c) => c.carpeta === carpeta); }
@@ -59,15 +109,61 @@ export function resumen(carpeta) {
   };
 }
 
-export function reintentar(carpeta) {
-  itemsDe(carpeta).forEach((c) => { if (c.estado === 'error') { c.estado = 'espera'; c.error = ''; } });
-  avisar();
-  procesar();
-}
-
 export function hayPendientes() {
   return items.some((c) => c.estado === 'espera' || c.estado === 'subiendo');
 }
+
+/* ---------- Subida en segundo plano (service worker) ---------- */
+
+function trabajador() {
+  return ('serviceWorker' in navigator && navigator.serviceWorker.controller) || null;
+}
+
+async function pedirSubida() {
+  const sw = trabajador();
+  if (!sw) return procesarAqui();
+  await guardarAjustesSubida(obtenerPin(), SCRIPT_URL);
+  sw.postMessage({ tipo: 'procesar' });
+  // Si Android cierra la app, Chrome despierta al trabajador cuando haya internet.
+  try { await (await navigator.serviceWorker.ready).sync?.register('subir-fotos'); } catch { /* sin Background Sync */ }
+}
+
+// Mensajes del trabajador: { tipo: 'subida', clave, estado, fileId, error }
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.addEventListener('message', (e) => {
+    const m = e.data;
+    if (m?.tipo !== 'subida') return;
+    const c = items.find((x) => x.clave === m.clave);
+    if (!c || c.estado === 'ok') return;
+    c.estado = m.estado;
+    c.error = m.error || '';
+    if (m.fileId) c.fileId = m.fileId;
+    avisar();
+  });
+}
+
+// Mientras haya pendientes, se le recuerda al trabajador cada 20 s
+// (el navegador lo puede pausar si pasa mucho tiempo).
+setInterval(() => { if (hayPendientes() && !document.hidden) pedirSubida(); }, 20000);
+
+export function reintentar(carpeta) {
+  itemsDe(carpeta).forEach((c) => { if (c.estado === 'error') { c.estado = 'espera'; c.error = ''; } });
+  avisar();
+  const sw = trabajador();
+  if (sw) sw.postMessage({ tipo: 'reintentar' });
+  else procesarAqui();
+}
+
+// Mantiene la pantalla encendida mientras haya fotos subiendo y la app esté abierta.
+let bloqueo = null;
+async function manejarPantalla() {
+  try {
+    if (hayPendientes() && !bloqueo && !document.hidden) bloqueo = await navigator.wakeLock?.request('screen');
+    if (!hayPendientes() && bloqueo) { await bloqueo.release(); bloqueo = null; }
+  } catch { bloqueo = null; }
+}
+
+/* ---------- Respaldo: subir desde la página ---------- */
 
 const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -94,48 +190,47 @@ async function subirUna(c) {
   avisar();
 }
 
-async function procesar() {
+async function procesarAqui() {
   if (activo) return;
   activo = true;
-  let bloqueo = null;   // evita que la pantalla se apague mientras sube
-  try { bloqueo = await navigator.wakeLock?.request('screen'); } catch { }
   let pendientes;
   while ((pendientes = items.filter((c) => c.estado === 'espera')).length) {
     await enParalelo(pendientes, SUBIDAS_SIMULTANEAS, subirUna);
   }
-  try { await bloqueo?.release(); } catch { }
   activo = false;
   avisar();
 }
 
-// Al abrir la app: retoma las fotos que quedaron sin subir (por ejemplo
-// si Android cerró la app). Devuelve cuántas retomó.
+/* ---------- Al abrir la app ---------- */
+
+// Muestra las fotos que siguen pendientes (guardadas en el celular) y pide
+// que se suban. Las que el trabajador ya subió con la app cerrada ya no están.
 export async function restaurarPendientes() {
   const guardadas = await leerPendientes();
   let n = 0;
   for (const g of guardadas) {
     if (items.some((c) => c.clave === g.clave)) continue;
     const archivo = g.archivo instanceof File ? g.archivo : new File([g.archivo], g.nombre, { type: g.tipo || 'image/jpeg' });
-    items.push({
-      id: siguienteId++, clave: g.clave, archivo, nombre: g.nombre, carpeta: g.carpeta,
-      estado: 'espera', error: '', url: URL.createObjectURL(archivo), fileId: null,
-    });
+    nuevoItem({ clave: g.clave, archivo, nombre: g.nombre, carpeta: g.carpeta, estado: g.estado === 'error' ? 'error' : 'espera', error: g.error || '' });
     n++;
   }
-  if (n) { avisar(); procesar(); }
+  if (n) { avisar(); pedirSubida(); }
   return n;
 }
 
 // Al volver a la app o recuperar internet: reintenta lo que falló.
 function reanudar() {
-  let hay = false;
-  items.forEach((c) => { if (c.estado === 'error') { c.estado = 'espera'; c.error = ''; hay = true; } });
-  if (hay) avisar();
-  procesar();
+  if (!items.length) return;
+  items.forEach((c) => { if (c.estado === 'error') { c.estado = 'espera'; c.error = ''; } });
+  avisar();
+  const sw = trabajador();
+  if (sw) sw.postMessage({ tipo: 'reintentar' });
+  else procesarAqui();
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) reanudar(); });
 window.addEventListener('online', reanudar);
 
+// Solo si se sube desde la página (sin trabajador) hay que avisar antes de cerrar.
 window.addEventListener('beforeunload', (e) => {
-  if (hayPendientes()) { e.preventDefault(); e.returnValue = ''; }
+  if (!trabajador() && hayPendientes()) { e.preventDefault(); e.returnValue = ''; }
 });
