@@ -25,7 +25,7 @@ App web (PWA) de Jhon Faver Mendoza Javela para reemplazar WhatsApp al pasar las
 | Archivo | Para qué |
 |---|---|
 | `index.html` | Estructura: vistas PIN, Subir, Descargar, Ajustes |
-| `css/estilos.css` | Estilos (mobile-first) |
+| `css/estilos.css` | Estilos. En celular (≤700 px): menú inferior con íconos, botones grandes, botones de subir fijos |
 | `js/config.js` | `SCRIPT_URL`, subidas simultáneas (2), reintentos (3) |
 | `js/app.js` | Arranque, PIN y rol, menú, vistas, PIN de compañeros, fotos compartidas |
 | `js/api.js` | `llamar()`, `llamarConProgreso()` (XHR con progreso), base64 |
@@ -49,6 +49,7 @@ App web (PWA) de Jhon Faver Mendoza Javela para reemplazar WhatsApp al pasar las
 - ZIP con compresión STORE (las fotos ya vienen comprimidas, es más rápido).
 
 ## Límites conocidos
+- Si Chrome tiene "Sitio de escritorio" activado, la app se ve diminuta; `app.js` lo detecta y muestra un aviso para desactivarlo.
 - Apps Script acepta unos 50 MB por petición: sirve para fotos, no para videos largos.
 - Drive gratis tiene 15 GB, compartidos con Gmail.
 - Si se cambia el script hay que hacer *Administrar implementaciones → Nueva versión* (así no cambia la URL).
@@ -59,6 +60,7 @@ App web (PWA) de Jhon Faver Mendoza Javela para reemplazar WhatsApp al pasar las
 - [ ] Versión nativa Android con acceso por IP local.
 
 ## Historial
+- 2026-12-05 — Diseño tipo app en celular (menú abajo, todo más grande) y aviso de "Sitio de escritorio".
 - 2026-12-05 — Botón "Otra app" (Galería del teléfono) y consejo de compartir desde la Galería.
 - 2026-12-05 — v1: además, compartir desde WhatsApp, carpeta existente y PIN de compañeros (solo subir).
 - 2026-12-05 — v1 base: subir (cola, reintentos, recientes, cámara), descargar (ZIP/sueltas, miniaturas, buscador), PIN con bloqueo, PWA.

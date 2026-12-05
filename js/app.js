@@ -97,6 +97,12 @@ $('#form-pin-companeros').addEventListener('submit', pinCompaneros);
 $('#btn-salir').addEventListener('click', () => { location.hash = ''; salir(); });
 window.addEventListener('hashchange', enrutar);
 
+// Celular con "Sitio de escritorio" activado: pantalla física angosta
+// pero ventana ancha. Se avisa para que lo desactive.
+if (matchMedia('(pointer: coarse)').matches && screen.width < 700 && window.innerWidth > 900) {
+  $('#aviso-escritorio').classList.remove('oculto');
+}
+
 iniciarSubir();
 iniciarDescargar();
 

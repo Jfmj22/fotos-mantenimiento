@@ -203,3 +203,61 @@ select option { padding: 8px; }
   z-index: 10;
   font-size: .9rem;
 }
+
+/* ---------- Menú con íconos ---------- */
+.menu a i { font-style: normal; margin-right: 6px; }
+
+.aviso-escritorio {
+  margin: 0; padding: 14px 16px; background: #fff4e5; color: #8a4b00;
+  font-size: 1.6rem; text-align: center; border-bottom: 1px solid #f0c98a;
+}
+
+/* ---------- Celular: aspecto de app ---------- */
+@media (max-width: 700px) {
+  body { font-size: 17px; }
+
+  .barra { padding: max(14px, env(safe-area-inset-top)) 16px 14px; }
+  .barra h1 { margin: 0; font-size: 1.25rem; }
+
+  /* Menú abajo, como las apps */
+  .menu {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 8;
+    background: #fff; border-top: 1px solid var(--borde);
+    padding: 6px 8px max(6px, env(safe-area-inset-bottom));
+    gap: 4px; box-shadow: 0 -2px 10px rgba(0,0,0,.06);
+  }
+  .menu a {
+    display: flex; flex-direction: column; align-items: center; gap: 2px;
+    background: none; color: var(--gris); font-size: .78rem; padding: 6px 4px;
+  }
+  .menu a i { margin: 0; font-size: 1.45rem; line-height: 1.2; }
+  .menu a.activo { background: var(--azul-claro); color: var(--azul); }
+
+  main { padding: 12px 12px 110px; }
+  .tarjeta { padding: 16px; border-radius: 16px; }
+  .tarjeta h2 { font-size: 1.15rem; }
+  label { font-size: 1rem; }
+
+  input[type=text], input[type=password], input[type=search] {
+    padding: 14px; font-size: 1.05rem; border-radius: 12px;
+  }
+  .btn { min-height: 52px; font-size: 1.02rem; border-radius: 12px; }
+  .fila .btn { flex: 1 1 40%; }
+  .pestanas button { padding: 12px; font-size: 1rem; }
+  .chip { padding: 9px 14px; font-size: .95rem; }
+  .ayuda { font-size: .95rem; }
+  .item-cola { padding: 12px 10px; }
+  .item-cola .nombre { font-size: 1rem; }
+  .carpeta { padding: 16px 12px; font-size: 1.05rem; }
+  .grilla { grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .centro { margin: 24px auto; }
+  .centro input { text-align: center; font-size: 1.4rem; letter-spacing: .3em; }
+  .centro .btn { width: 100%; }
+
+  /* Botones de subir siempre a la vista, encima del menú */
+  .acciones {
+    position: sticky; bottom: 78px; z-index: 4; background: #fff;
+    padding: 10px 0 2px; margin-top: 4px;
+  }
+  .aviso { bottom: 90px; }
+}

@@ -14,11 +14,15 @@
   <header class="barra">
     <h1>📷 Fotos Mantenimiento</h1>
     <nav id="menu" class="menu oculto">
-      <a href="#subir" data-vista="subir">Subir</a>
-      <a href="#descargar" data-vista="descargar" class="solo-admin">Descargar</a>
-      <a href="#ajustes" data-vista="ajustes" class="solo-admin">Ajustes</a>
+      <a href="#subir" data-vista="subir"><i>⬆️</i><span>Subir</span></a>
+      <a href="#descargar" data-vista="descargar" class="solo-admin"><i>⬇️</i><span>Descargar</span></a>
+      <a href="#ajustes" data-vista="ajustes" class="solo-admin"><i>⚙️</i><span>Ajustes</span></a>
     </nav>
   </header>
+
+  <p id="aviso-escritorio" class="aviso-escritorio oculto">
+    Se ve pequeño porque Chrome está en <b>"Sitio de escritorio"</b>. Desactívalo en el menú ⋮ de Chrome.
+  </p>
 
   <main>
     <!-- PIN -->
@@ -71,7 +75,7 @@
         <p class="ayuda">💡 Para muchas fotos: abre la Galería del teléfono, marca las fotos y toca <b>Compartir → Fotos Mtto</b>.</p>
         <p id="resumen-cola" class="ayuda">No hay fotos seleccionadas.</p>
         <ul id="cola" class="cola"></ul>
-        <div class="fila">
+        <div class="fila acciones">
           <button id="btn-subir" class="btn primario" disabled>Subir fotos</button>
           <button id="btn-reintentar" class="btn oculto">Reintentar fallidas</button>
           <button id="btn-limpiar" class="btn">Limpiar</button>
