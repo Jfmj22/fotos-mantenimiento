@@ -6,7 +6,7 @@ import { $, escapar, aviso, partirNombre, descargarBlob } from './util.js';
 import { agregarFotos, itemsDe, resumen, reintentar, suscribir } from './cola.js';
 import { camaraDisponible, abrirCamara } from './camara.js';
 import { descargarFotos, bajarUna } from './descargar.js';
-import { obtenerCarpetas, buscarCarpeta } from './carpetas.js';
+import { obtenerCarpetas, buscarCarpeta, elegirCarpeta, olvidarCarpetas } from './carpetas.js';
 import { equiposDe, infoPeriodo } from './periodos.js';
 
 let actual = null;          // { id, nombre }
@@ -48,7 +48,7 @@ function pintarCabecera() {
   $('#carpeta-titulo').textContent = titulo;
   const ruta = (actual.nombre || '').split('/');
   const tipo = ruta.length > 1 ? infoPeriodo(ruta[0]).tipo : '';
-  $('#carpeta-sub').textContent = [fecha, tipo, archivos.length ? `${archivos.length} fotos` : ''].filter(Boolean).join(' · ');
+  $('#carpeta-sub').textContent = [fecha, tipo, archivos.length ? `${archivos.length} ${archivos.length === 1 ? 'foto' : 'fotos'}` : ''].filter(Boolean).join(' · ');
 }
 
 /* ---------- Grilla ---------- */
@@ -151,6 +151,7 @@ function salirSeleccion() {
 function actualizarSeleccion() {
   const n = seleccion?.size || 0;
   $('#btn-bajar-sel').disabled = !n;
+  $('#btn-mover-sel').disabled = !n;
   $('#btn-bajar-sel span').textContent = n ? `Descargar (${n})` : 'Descargar';
 }
 
@@ -162,6 +163,24 @@ async function descargar(lista) {
   } catch (err) {
     aviso(err.message, 5000);
   }
+}
+
+// Mover fotos a otra carpeta (útil para las subidas de compañeros).
+async function moverSeleccion() {
+  const ids = archivos.filter((a) => seleccion.has(a.id)).map((a) => a.id);
+  if (!ids.length) return;
+  const destino = await elegirCarpeta(`¿A qué carpeta muevo ${ids.length} ${ids.length === 1 ? 'foto' : 'fotos'}?`);
+  if (!destino || destino.nombre === actual.nombre) return;
+  aviso('Moviendo…', 60000);
+  try {
+    await llamar('moverArchivos', { ids, destino: destino.nombre });
+    archivos = archivos.filter((a) => !ids.includes(a.id));
+    salirSeleccion();
+    pintarCabecera();
+    pintar();
+    olvidarCarpetas();
+    aviso(`✅ ${ids.length} movidas a "${partirNombre(destino.nombre).titulo}"`, 4000);
+  } catch (err) { aviso(err.message, 5000); }
 }
 
 /* ---------- Visor ---------- */
@@ -225,6 +244,7 @@ export function iniciarCarpeta() {
     archivos.forEach((a) => seleccion.add(a.id));
     pintar(); actualizarSeleccion();
   });
+  $('#btn-mover-sel').addEventListener('click', moverSeleccion);
   $('#btn-bajar-sel').addEventListener('click', () => descargar(archivos.filter((a) => seleccion.has(a.id))));
 
   $('#grilla').addEventListener('click', (e) => {

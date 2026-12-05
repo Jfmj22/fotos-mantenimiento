@@ -9,6 +9,7 @@ import { iniciarCarpetas, mostrarCarpetas, elegirCarpeta, olvidarCarpetas } from
 import { iniciarCarpeta, abrirCarpeta, carpetaActual } from './carpeta.js';
 import { iniciarCompanero, recibirEnCompanero } from './companero.js';
 import { tomarCompartidos, borrarCompartidos } from './compartidos.js';
+import { iniciarAjustes, mostrarAjustes, cargarConfig } from './ajustes.js';
 
 const VISTAS = ['pin', 'carpetas', 'carpeta', 'ajustes', 'subir'];
 let compartidosPendientes = [];
@@ -33,7 +34,7 @@ function enrutar() {
     if (carpetaActual()?.id !== id || !document.querySelector('#grilla .foto, #grilla .vacio')) abrirCarpeta(id);
     return;
   }
-  if (ruta === 'ajustes') return mostrar('ajustes');
+  if (ruta === 'ajustes') { mostrar('ajustes'); mostrarAjustes(); return; }
   mostrar('carpetas');
   mostrarCarpetas();
 }
@@ -68,6 +69,7 @@ async function entrar(e) {
     guardarPin(pin, $('#recordar').checked, r.rol || 'admin');
     $('#pin').value = '';
     msg.textContent = '';
+    cargarConfig();
     enrutar();
     atenderCompartidos();
   } catch (err) {
@@ -128,6 +130,8 @@ iniciarCamara();
 iniciarCarpetas((id) => { location.hash = `#carpeta/${id}`; });
 iniciarCarpeta();
 iniciarCompanero();
+iniciarAjustes();
+if (obtenerPin()) cargarConfig();
 
 tomarCompartidos()
   .then((archivos) => { compartidosPendientes = archivos; })

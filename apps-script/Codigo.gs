@@ -17,14 +17,18 @@ const MAX_INTENTOS = 5;
 const MINUTOS_BLOQUEO = 10;
 
 // Acciones permitidas con el PIN de compañeros.
-const SOLO_COMPANEROS = ['ping', 'subir'];
+const SOLO_COMPANEROS = ['ping', 'subir', 'leerConfig'];
+
+// Carpeta donde quedan las subidas de los compañeros (para revisarlas y
+// moverlas a la carpeta correcta).
+const CARPETA_COMPANEROS = 'Subidas de compañeros';
 
 const props = PropertiesService.getScriptProperties();
 
 /* ---------- Entrada ---------- */
 
 function doGet() {
-  return json_({ ok: true, app: 'fotos-mantenimiento', version: 3 });
+  return json_({ ok: true, app: 'fotos-mantenimiento', version: 4 });
 }
 
 function doPost(e) {
@@ -42,9 +46,16 @@ function doPost(e) {
       descargar: descargar_,
       cambiarPin: cambiarPin_,
       pinCompaneros: pinCompaneros_,
+      moverArchivos: moverArchivos_,
+      leerConfig: leerConfig_,
+      guardarConfig: guardarConfig_,
     };
     const fn = acciones[req.accion];
     if (!fn) throw new Error('Acción desconocida');
+    // Lo que suben los compañeros siempre va a su carpeta aparte.
+    if (rol === 'companero' && req.accion === 'subir') {
+      req.carpeta = CARPETA_COMPANEROS + '/' + String(req.carpeta || '').split('/').pop();
+    }
     // Con el PIN de compañeros solo se puede subir.
     if (rol === 'companero' && !SOLO_COMPANEROS.includes(req.accion)) {
       throw new Error('Sin permiso para esta acción');
@@ -182,7 +193,7 @@ function listarCarpetas_() {
   while (it.hasNext()) {
     const f = it.next();
     const nombre = f.getName();
-    if (ES_PERIODO.test(nombre)) {
+    if (ES_PERIODO.test(nombre) || nombre === CARPETA_COMPANEROS) {
       periodos.push({ id: f.getId(), nombre });
       const hijas = f.getFolders();
       while (hijas.hasNext()) {
@@ -263,6 +274,32 @@ function miniaturas_(req) {
     } catch (e) { out[id] = null; }
   });
   return { miniaturas: out };
+}
+
+// Mueve fotos a otra carpeta (ruta "Periodo/Carpeta"; se crea si no existe).
+function moverArchivos_(req) {
+  const destino = carpetaRuta_(req.destino).carpeta;
+  let movidas = 0;
+  (req.ids || []).forEach((id) => {
+    const f = DriveApp.getFileById(id);
+    dentroDeRaiz_(f);
+    f.moveTo(destino);
+    movidas++;
+  });
+  return { movidas, destinoId: destino.getId() };
+}
+
+// Ajustes compartidos entre equipos (botones de equipos de la cámara).
+function leerConfig_() {
+  const txt = props.getProperty('CONFIG');
+  return { config: txt ? JSON.parse(txt) : null };
+}
+
+function guardarConfig_(req) {
+  const txt = JSON.stringify(req.config || {});
+  if (txt.length > 8000) throw new Error('Configuración demasiado grande');
+  props.setProperty('CONFIG', txt);
+  return {};
 }
 
 function descargar_(req) {

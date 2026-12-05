@@ -4,7 +4,7 @@
 import { llamar } from './api.js';
 import { icono } from './iconos.js';
 import { $, escapar, fechaHoy, partirNombre, abrirModal, cerrarModal, aviso } from './util.js';
-import { periodoActual, periodoSiguiente, infoPeriodo } from './periodos.js';
+import { periodoActual, periodosCercanos, infoPeriodo, COMPANEROS } from './periodos.js';
 import { descargarFotos } from './descargar.js';
 
 let datos = null;              // { periodos: [{id,nombre}], carpetas: [{id,nombre,periodo,fecha}] }
@@ -38,9 +38,17 @@ async function crear(sector, periodo) {
 
 /* ---------- Periodos ---------- */
 
+// Periodos de meses (cercanos + los que ya tienen carpetas), luego
+// "Subidas de compañeros" y "Sin periodo" si existen.
+function periodosDeMes() {
+  const existentes = (datos?.periodos || []).map((p) => p.nombre).filter((n) => n !== COMPANEROS);
+  return [...new Set([...periodosCercanos(), ...existentes])].sort((a, b) => b.localeCompare(a));
+}
+
 function listaPeriodos() {
-  const nombres = new Set([periodoActual(), ...(datos?.periodos || []).map((p) => p.nombre)]);
-  const lista = [...nombres].sort((a, b) => b.localeCompare(a));
+  const lista = periodosDeMes();
+  // Las subidas de compañeros van primero para verlas apenas lleguen.
+  if (datos?.carpetas.some((c) => c.periodo === COMPANEROS)) lista.unshift(COMPANEROS);
   if (datos?.carpetas.some((c) => c.periodo === OTRAS)) lista.push(OTRAS);
   return lista;
 }
@@ -48,15 +56,22 @@ function listaPeriodos() {
 function pintarPeriodos() {
   $('#periodos').innerHTML = listaPeriodos().map((p) => {
     const i = infoPeriodo(p);
-    const corto = p === OTRAS ? 'Otras' : `${i.mes.slice(0, 3)} ${i.mes.split(' ')[1]}`;
-    return `<button class="periodo-chip ${p === periodoSel ? 'activo' : ''}" data-p="${escapar(p)}">
-      <small>${escapar(corto)}</small><b>${escapar(p === OTRAS ? 'Sin periodo' : i.tipo)}</b></button>`;
+    const n = datos ? datos.carpetas.filter((c) => c.periodo === p).length : 0;
+    let corto = `${i.mes.slice(0, 3)} ${i.mes.split(' ')[1]}`;
+    let tipo = i.tipo;
+    if (p === OTRAS) { corto = 'Otras'; tipo = 'Sin periodo'; }
+    if (p === COMPANEROS) { corto = 'Compañeros'; tipo = 'Subidas'; }
+    return `<button class="periodo-chip ${p === periodoSel ? 'activo' : ''} ${p === COMPANEROS ? 'chip-companeros' : ''}" data-p="${escapar(p)}">
+      <small>${escapar(corto)}${n ? ` · ${n}` : ''}</small><b>${escapar(tipo)}</b></button>`;
   }).join('');
+  const cont = $('#periodos');
+  const act = cont.querySelector('.activo');
+  if (act) cont.scrollLeft = act.offsetLeft - cont.clientWidth / 2 + act.clientWidth / 2;
   const i = infoPeriodo(periodoSel);
   const n = datos ? datos.carpetas.filter((c) => c.periodo === periodoSel).length : 0;
   $('#periodo-info').innerHTML = `
     <div class="periodo-texto">
-      <span class="periodo-etiqueta ${i.tipo.startsWith('Alturas') ? 'alturas' : 'suelo'}">${escapar(i.tipo || 'Otras')}</span>
+      <span class="periodo-etiqueta ${periodoSel === COMPANEROS ? 'companeros' : i.tipo.startsWith('Alturas') ? 'alturas' : 'suelo'}">${escapar(i.tipo || 'Otras')}</span>
       <b>${escapar(i.mes)}</b>
       <small>${escapar(i.detalle)}${datos ? ` · ${n} ${n === 1 ? 'carpeta' : 'carpetas'}` : ''}</small>
     </div>
@@ -137,7 +152,7 @@ let alCrear = null;
 let periodoNueva = periodoActual();
 
 function pintarPeriodoNueva() {
-  const opciones = [...new Set([periodoActual(), periodoSiguiente(), ...listaPeriodos().filter(Boolean)])];
+  const opciones = periodosDeMes();
   $('#periodo-nueva').innerHTML = opciones.map((p) => {
     const i = infoPeriodo(p);
     return `<button type="button" class="periodo-chip ${p === periodoNueva ? 'activo' : ''}" data-p="${escapar(p)}">
@@ -149,7 +164,7 @@ function pintarPeriodoNueva() {
 
 export function pedirNuevaCarpeta(callback) {
   alCrear = callback;
-  periodoNueva = periodoSel || periodoActual();
+  periodoNueva = periodoSel && periodoSel !== COMPANEROS ? periodoSel : periodoActual();
   $('#nombre-nueva').value = '';
   $('#recientes').innerHTML = recientes().map((n) => `<button type="button" class="chip">${escapar(n)}</button>`).join('');
   pintarPeriodoNueva();

@@ -4,13 +4,15 @@ import { $, fechaHoy, aviso, escapar } from './util.js';
 import { icono } from './iconos.js';
 import { agregarFotos, itemsDe, resumen, reintentar, suscribir } from './cola.js';
 import { camaraDisponible, abrirCamara } from './camara.js';
-import { periodoActual, equiposDe } from './periodos.js';
+import { periodoActual, equiposDe, COMPANEROS } from './periodos.js';
 
 let enEspera = [];   // fotos compartidas que llegaron antes de escribir el nombre
 
 function carpeta() {
+  // Va a "Subidas de compañeros" (el script también lo obliga), con su nombre.
   const g = $('#grupo-comp').value.trim();
-  return g ? `${periodoActual()}/${fechaHoy()} ${g}` : '';
+  const quien = $('#nombre-comp').value.trim();
+  return g ? `${COMPANEROS}/${fechaHoy()} ${g}${quien ? ` (${quien})` : ''}` : '';
 }
 
 function pintar() {
@@ -47,6 +49,11 @@ export function recibirEnCompanero(archivos) { subir(archivos); }
 
 export function iniciarCompanero() {
   suscribir(() => { if (!$('#vista-subir').classList.contains('oculto')) pintar(); });
+  try { $('#nombre-comp').value = localStorage.getItem('fm_nombre_comp') || ''; } catch { }
+  $('#nombre-comp').addEventListener('input', (e) => {
+    try { localStorage.setItem('fm_nombre_comp', e.target.value.trim()); } catch { }
+    pintar();
+  });
   $('#grupo-comp').addEventListener('input', pintar);
   // Las fotos en espera se suben cuando termina de escribir (al salir del campo).
   $('#grupo-comp').addEventListener('change', () => {

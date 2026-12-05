@@ -2,6 +2,15 @@
 // de config.js. Cada periodo es una carpeta "AAAA-MM · Tipo" en Drive.
 import { CICLO, EQUIPOS } from './config.js';
 
+export const COMPANEROS = 'Subidas de compañeros';
+
+// Botones de equipos: los de config.js, o los que se guardaron en Ajustes.
+let equipos = EQUIPOS;
+export function usarEquipos(e) {
+  if (e && Array.isArray(e.Alturas) && Array.isArray(e.Suelo)) equipos = e;
+}
+export function equiposActuales() { return { Alturas: [...equipos.Alturas], Suelo: [...equipos.Suelo] }; }
+
 const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio',
   'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
 
@@ -21,15 +30,21 @@ export function periodoActual() {
   return nombrePeriodo(d.getFullYear(), d.getMonth() + 1);
 }
 
-// Periodo del mes siguiente (por si se adelanta trabajo).
-export function periodoSiguiente() {
+// Periodos cercanos: el siguiente, el actual y los 3 anteriores (para
+// subir lo que faltó del mes pasado o adelantar el próximo).
+export function periodosCercanos() {
   const d = new Date();
-  const m = d.getMonth() + 2;
-  return m > 12 ? nombrePeriodo(d.getFullYear() + 1, m - 12) : nombrePeriodo(d.getFullYear(), m);
+  const lista = [];
+  for (let k = 1; k >= -3; k--) {
+    const f = new Date(d.getFullYear(), d.getMonth() + k, 1);
+    lista.push(nombrePeriodo(f.getFullYear(), f.getMonth() + 1));
+  }
+  return lista;
 }
 
 // "2026-12 · Alturas" → { mes: "Diciembre 2026", tipo: "Alturas", detalle }
 export function infoPeriodo(nombre) {
+  if (nombre === COMPANEROS) return { mes: 'Subidas de compañeros', tipo: 'Compañeros', detalle: 'Revisa y mueve las fotos a su carpeta' };
   const m = /^(\d{4})-(\d{2}) · (.+)$/.exec(nombre || '');
   if (!m) return { mes: 'Otras carpetas', tipo: '', detalle: 'Carpetas sin periodo' };
   const tipo = m[3];
@@ -39,7 +54,7 @@ export function infoPeriodo(nombre) {
 
 export function equiposDe(periodo) {
   const { tipo } = infoPeriodo(periodo);
-  if (tipo.startsWith('Alturas')) return EQUIPOS.Alturas;
-  if (tipo.startsWith('Suelo')) return EQUIPOS.Suelo;
-  return [...EQUIPOS.Alturas, ...EQUIPOS.Suelo];
+  if (tipo.startsWith('Alturas')) return equipos.Alturas;
+  if (tipo.startsWith('Suelo')) return equipos.Suelo;
+  return [...equipos.Alturas, ...equipos.Suelo];
 }

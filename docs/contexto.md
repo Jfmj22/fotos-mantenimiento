@@ -10,7 +10,9 @@ App web (PWA) de Jhon Faver Mendoza Javela para reemplazar WhatsApp al pasar las
 - 2 meses de **Suelo** (SOS, subestaciones, galerías, cuartos técnicos): **Suelo 1** hasta la mitad del túnel principal, **Suelo 2** de la mitad en adelante.
 - Diciembre 2026 = Alturas, enero 2027 = Suelo 1, febrero 2027 = Suelo 2, y se repite (`CICLO` en `js/config.js`).
 - En Drive: `Fotos Mantenimiento / 2026-12 · Alturas / 2026-12-05 Sector`. **Una carpeta por día y sector** (no por equipo, para no perder tiempo en campo). Los sectores se escriben y la app recuerda los últimos (más adelante quizá una lista fija).
-- En la cámara hay botones de **equipo** (Domo, PMV, SOS…, `EQUIPOS` en `js/config.js`): si se escoge uno, las fotos se llaman `PMV_foto_HHMMSS_mmm.jpg`. Es opcional.
+- En la cámara hay botones de **equipo** (Domo, PMV, SOS…): si se escoge uno, las fotos se llaman `PMV_foto_HHMMSS_mmm.jpg`. Es opcional. Se **editan en Ajustes → Botones de equipos** (Alturas y Suelo) y se guardan en el script (`guardarConfig`, propiedad `CONFIG`), así salen iguales en todos los equipos y para compañeros. `EQUIPOS` de `js/config.js` es solo el valor inicial.
+- Siempre se puede **cambiar de periodo**: aparecen el mes siguiente, el actual y los 3 anteriores aunque no tengan carpetas (para subir lo que faltó).
+- **Compañeros:** todo lo que suben queda en la carpeta **"Subidas de compañeros"** (el script lo obliga), como `AAAA-MM-DD Sector (Nombre)`. En la app sale como primer chip "Compañeros · Subidas". Para redirigir: abrir la carpeta → ✔ seleccionar → **Mover** → escoger carpeta destino (o crear una).
 - Avance por equipos (cuántos llevo de cuántos): **pendiente**, el usuario no lo pidió por ahora.
 
 ### Cómo se usa (v2, organizada por carpetas)
@@ -37,6 +39,7 @@ App web (PWA) de Jhon Faver Mendoza Javela para reemplazar WhatsApp al pasar las
 | `js/config.js` | `SCRIPT_URL`, subidas simultáneas (2), reintentos (3) |
 | `js/app.js` | Arranque, PIN/rol, rutas por hash (`#carpetas`, `#carpeta/ID`, `#ajustes`), fotos compartidas, recarga al haber versión nueva |
 | `js/carpetas.js` | Periodos, lista, buscador, crear carpeta (`crearCarpeta`), recientes, descargar periodo, `elegirCarpeta()` |
+| `js/ajustes.js` | Editor de botones de equipos; `cargarConfig()` al entrar |
 | `js/periodos.js` | Ciclo Alturas/Suelo 1/Suelo 2: periodo actual, nombres, equipos por tipo |
 | `js/carpeta.js` | Vista de una carpeta: grilla, miniaturas por lotes, galería/cámara, selección, ZIP, visor |
 | `js/cola.js` | Cola de subida automática (por carpeta), reintentos, wake lock, aviso al cerrar con pendientes |
@@ -53,7 +56,7 @@ App web (PWA) de Jhon Faver Mendoza Javela para reemplazar WhatsApp al pasar las
 | `docs/instalacion.md` | Guía de instalación |
 
 ## Acciones del script
-`ping` (devuelve rol), `subir` (devuelve id) (no duplica: si existe el mismo nombre y tamaño, la omite), `carpetas` (devuelve `periodos` y `carpetas` con `periodo`), `crearCarpeta` (acepta ruta `Periodo/Carpeta`), `archivos`, `miniatura`, `miniaturas` (lote de hasta 30 ids), `descargar`, `cambiarPin`, `pinCompaneros` (vacío = desactivar).
+`ping` (devuelve rol), `subir` (devuelve id) (no duplica: si existe el mismo nombre y tamaño, la omite), `carpetas` (devuelve `periodos` y `carpetas` con `periodo`), `crearCarpeta` (acepta ruta `Periodo/Carpeta`), `archivos`, `miniatura`, `miniaturas` (lote de hasta 30 ids), `descargar`, `cambiarPin`, `pinCompaneros` (vacío = desactivar), `moverArchivos` ({ids, destino: ruta}), `leerConfig`, `guardarConfig`. Con PIN de compañeros solo `ping`, `subir` (forzado a "Subidas de compañeros") y `leerConfig`.
 
 ## Decisiones
 - Almacenamiento: Google Drive (descartados Cloudflare R2 y Supabase).
@@ -64,7 +67,7 @@ App web (PWA) de Jhon Faver Mendoza Javela para reemplazar WhatsApp al pasar las
 - ZIP con compresión STORE (las fotos ya vienen comprimidas, es más rápido).
 
 ## Límites conocidos
-- **Al cambiar `Codigo.gs` hay que pegarlo de nuevo en script.google.com e implementar Nueva versión** (la v2 necesita `crearCarpeta` y `miniaturas`; los periodos necesitan las rutas anidadas del script v3).
+- **Al cambiar `Codigo.gs` hay que pegarlo de nuevo en script.google.com e implementar Nueva versión** (la v2 necesita `crearCarpeta` y `miniaturas`; los periodos necesitan las rutas anidadas del script v3; mover, compañeros aparte y botones editables necesitan el v4).
 - Hubo un caso de archivos mezclados (HTML nuevo con JS viejo) por la caché HTTP de GitHub Pages (10 min): por eso el SW pide todo con `cache: 'no-cache'` y la app se recarga sola cuando se activa un SW nuevo (salvo si hay subidas pendientes).
 - Si Chrome tiene "Sitio de escritorio" activado, la app se ve diminuta; `app.js` lo detecta y muestra un aviso para desactivarlo.
 - Apps Script acepta unos 50 MB por petición: sirve para fotos, no para videos largos.
@@ -77,6 +80,7 @@ App web (PWA) de Jhon Faver Mendoza Javela para reemplazar WhatsApp al pasar las
 - [ ] Versión nativa Android con acceso por IP local.
 
 ## Historial
+- 2026-12-05 — Cambiar de periodo (meses cercanos siempre visibles), botones de equipos editables en Ajustes (guardados en el script), subidas de compañeros en carpeta aparte con su nombre, **Mover** fotos entre carpetas. Script v4.
 - 2026-12-05 — **Periodos** Alturas / Suelo 1 / Suelo 2 (carpetas `Periodo/Día Sector`), botones de equipo en la cámara, descargar periodo completo. Script v3: rutas anidadas (`carpetaRuta_`), `rutaDe_`, `dentroDeRaiz_` hasta 4 niveles.
 - 2026-12-05 — **v2: rediseño por carpetas** (pestaña Carpetas, vista de carpeta con subida automática, íconos SVG, diseño más profesional), crearCarpeta y miniaturas por lote en el script, arreglo de caché.
 - 2026-12-05 — Arreglo: las subidas fallaban en Google por el preflight de XHR; ahora usan fetch. Cámara dentro de la app con subida automática. Se quitó "Otra app".

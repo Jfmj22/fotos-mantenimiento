@@ -366,3 +366,29 @@ body.es-pc .solo-pc { display: inline-flex !important; }
   background: rgba(0, 0, 0, .45); color: #fff; font-size: .9rem; font-weight: 600; cursor: pointer;
 }
 .cam-chip.activo { background: #ffd54f; border-color: #ffd54f; color: #000; }
+
+/* ---------- Subidas de compañeros ---------- */
+.periodo-chip.chip-companeros:not(.activo) { border-color: #e7d4f5; background: #faf5fe; }
+.periodo-etiqueta.companeros { background: #f1e6fb; color: #7a3fa8; }
+
+/* ---------- Editor de botones de equipos ---------- */
+.grupo-equipos { padding: 12px 0; border-top: 1px solid var(--borde); }
+.grupo-equipos:first-child { border-top: 0; padding-top: 4px; }
+.grupo-equipos .chips { margin: 8px 0 10px; }
+.chip-borrable { display: inline-flex; align-items: center; gap: 4px; padding-right: 4px; cursor: default; }
+.chip-borrable .quitar {
+  display: grid; place-items: center; width: 24px; height: 24px; border: 0; border-radius: 50%;
+  background: rgba(30, 79, 134, .12); color: var(--azul-800); cursor: pointer;
+}
+.chip-borrable .quitar .ico { width: 14px; height: 14px; }
+.fila-agregar { display: flex; gap: 8px; }
+.fila-agregar input { margin: 0; height: 46px; }
+.fila-agregar .btn { min-height: 46px; padding: 0 14px; }
+#editor-equipos { margin-bottom: 12px; }
+
+/* Selección: 4 botones caben en el celular */
+#acciones-seleccion { gap: 6px; }
+#acciones-seleccion .btn { padding: 0 10px; font-size: .92rem; gap: 6px; }
+#acciones-seleccion .ico { width: 18px; height: 18px; }
+#acciones-seleccion .btn-solo-icono { flex: 0 0 52px; padding: 0; }
+#acciones-seleccion #btn-bajar-sel { flex: 1.6; }
