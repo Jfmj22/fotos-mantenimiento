@@ -1,0 +1,35 @@
+// Guarda en el celular (IndexedDB) las fotos que faltan por subir, para
+// que no se pierdan si Android cierra la app o se minimiza.
+const NOMBRE_BD = 'fotos-mtto';
+const TABLA = 'pendientes';
+let bd = null;
+
+function abrir() {
+  if (bd) return bd;
+  bd = new Promise((resolve, reject) => {
+    const req = indexedDB.open(NOMBRE_BD, 1);
+    req.onupgradeneeded = () => req.result.createObjectStore(TABLA, { keyPath: 'clave' });
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+  return bd;
+}
+
+async function tabla(modo) {
+  return (await abrir()).transaction(TABLA, modo).objectStore(TABLA);
+}
+
+const esperar = (req) => new Promise((res, rej) => { req.onsuccess = () => res(req.result); req.onerror = () => rej(req.error); });
+
+// registro: { clave, carpeta, nombre, tipo, archivo (Blob), creado }
+export async function guardarPendiente(registro) {
+  try { await esperar((await tabla('readwrite')).put(registro)); } catch { /* sin almacenamiento: sigue en memoria */ }
+}
+
+export async function borrarPendiente(clave) {
+  try { await esperar((await tabla('readwrite')).delete(clave)); } catch { }
+}
+
+export async function leerPendientes() {
+  try { return await esperar((await tabla('readonly')).getAll()); } catch { return []; }
+}

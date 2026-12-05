@@ -4,7 +4,7 @@ import { obtenerPin, obtenerRol, guardarPin, borrarPin, pinRecordado } from './p
 import { $, aviso } from './util.js';
 import { pintarIconos } from './iconos.js';
 import { iniciarCamara } from './camara.js';
-import { agregarFotos, hayPendientes } from './cola.js';
+import { agregarFotos, hayPendientes, restaurarPendientes } from './cola.js';
 import { iniciarCarpetas, mostrarCarpetas, elegirCarpeta, olvidarCarpetas } from './carpetas.js';
 import { iniciarCarpeta, abrirCarpeta, carpetaActual } from './carpeta.js';
 import { iniciarCompanero, recibirEnCompanero } from './companero.js';
@@ -72,6 +72,7 @@ async function entrar(e) {
     cargarConfig();
     enrutar();
     atenderCompartidos();
+    retomar();
   } catch (err) {
     msg.textContent = err.message;
   }
@@ -100,6 +101,13 @@ async function pinCompaneros(e) {
     $('#pin-companeros').value = '';
     msg.textContent = r.activo ? '✅ PIN de compañeros guardado' : 'PIN de compañeros desactivado';
   } catch (err) { msg.textContent = err.message; }
+}
+
+// Fotos que quedaron sin subir la última vez (app cerrada o minimizada).
+async function retomar() {
+  if (!obtenerPin()) return;
+  const n = await restaurarPendientes();
+  if (n) aviso(`Retomando ${n} ${n === 1 ? 'foto pendiente' : 'fotos pendientes'}…`, 4000);
 }
 
 /* ---------- Inicio ---------- */
@@ -140,6 +148,7 @@ tomarCompartidos()
     if (location.hash === '#subir' && esAdmin()) history.replaceState(null, '', location.pathname);
     enrutar();
     atenderCompartidos();
+    retomar();
   });
 
 // Service worker: cuando hay una versión nueva, se recarga una vez para

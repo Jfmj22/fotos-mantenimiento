@@ -28,7 +28,7 @@ const props = PropertiesService.getScriptProperties();
 /* ---------- Entrada ---------- */
 
 function doGet() {
-  return json_({ ok: true, app: 'fotos-mantenimiento', version: 4 });
+  return json_({ ok: true, app: 'fotos-mantenimiento', version: 5 });
 }
 
 function doPost(e) {
@@ -47,6 +47,7 @@ function doPost(e) {
       cambiarPin: cambiarPin_,
       pinCompaneros: pinCompaneros_,
       moverArchivos: moverArchivos_,
+      eliminarArchivos: eliminarArchivos_,
       leerConfig: leerConfig_,
       guardarConfig: guardarConfig_,
     };
@@ -287,6 +288,18 @@ function moverArchivos_(req) {
     movidas++;
   });
   return { movidas, destinoId: destino.getId() };
+}
+
+// Manda fotos a la papelera de Google Drive (se pueden recuperar 30 días).
+function eliminarArchivos_(req) {
+  let borradas = 0;
+  (req.ids || []).forEach((id) => {
+    const f = DriveApp.getFileById(id);
+    dentroDeRaiz_(f);
+    f.setTrashed(true);
+    borradas++;
+  });
+  return { borradas };
 }
 
 // Ajustes compartidos entre equipos (botones de equipos de la cámara).

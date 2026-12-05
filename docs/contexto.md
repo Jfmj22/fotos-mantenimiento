@@ -42,10 +42,11 @@ App web (PWA) de Jhon Faver Mendoza Javela para reemplazar WhatsApp al pasar las
 | `js/ajustes.js` | Editor de botones de equipos; `cargarConfig()` al entrar |
 | `js/periodos.js` | Ciclo Alturas/Suelo 1/Suelo 2: periodo actual, nombres, equipos por tipo |
 | `js/carpeta.js` | Vista de una carpeta: grilla, miniaturas por lotes, galería/cámara, selección, ZIP, visor |
-| `js/cola.js` | Cola de subida automática (por carpeta), reintentos, wake lock, aviso al cerrar con pendientes |
+| `js/cola.js` | Cola de subida automática (por carpeta), reintentos, wake lock; **guarda pendientes en IndexedDB** y los retoma al abrir (`restaurarPendientes`); reintenta al volver a la app o recuperar internet |
 | `js/camara.js` | Cámara en pantalla completa: disparador, linterna, última foto |
 | `js/companero.js` | Pantalla de compañeros (solo subir) |
 | `js/compartidos.js` | Lee/borra las fotos que dejó el service worker al compartir |
+| `js/db.js` | IndexedDB: guarda las fotos pendientes de subir para retomarlas si la app se cierra |
 | `js/descargar.js` | Bajar una foto o varias en ZIP (JSZip por CDN) |
 | `js/api.js` | `llamar()`, `llamarConProgreso()` (fetch; **no usar XHR con upload.onprogress**: provoca un preflight OPTIONS que Apps Script no responde y la subida falla), base64 |
 | `js/pin.js` | Guarda PIN y rol (localStorage si "Recordar", si no sessionStorage) |
@@ -57,7 +58,7 @@ App web (PWA) de Jhon Faver Mendoza Javela para reemplazar WhatsApp al pasar las
 | `docs/instalacion.md` | Guía de instalación |
 
 ## Acciones del script
-`ping` (devuelve rol), `subir` (devuelve id) (no duplica: si existe el mismo nombre y tamaño, la omite), `carpetas` (devuelve `periodos` y `carpetas` con `periodo`), `crearCarpeta` (acepta ruta `Periodo/Carpeta`), `archivos`, `miniatura`, `miniaturas` (lote de hasta 30 ids), `descargar`, `cambiarPin`, `pinCompaneros` (vacío = desactivar), `moverArchivos` ({ids, destino: ruta}), `leerConfig`, `guardarConfig`. Con PIN de compañeros solo `ping`, `subir` (forzado a "Subidas de compañeros") y `leerConfig`.
+`ping` (devuelve rol), `subir` (devuelve id) (no duplica: si existe el mismo nombre y tamaño, la omite), `carpetas` (devuelve `periodos` y `carpetas` con `periodo`), `crearCarpeta` (acepta ruta `Periodo/Carpeta`), `archivos`, `miniatura`, `miniaturas` (lote de hasta 30 ids), `descargar`, `cambiarPin`, `pinCompaneros` (vacío = desactivar), `moverArchivos` ({ids, destino: ruta}), `eliminarArchivos` ({ids} → papelera de Drive, 30 días), `leerConfig`, `guardarConfig`. Con PIN de compañeros solo `ping`, `subir` (forzado a "Subidas de compañeros") y `leerConfig`.
 
 ## Decisiones
 - Almacenamiento: Google Drive (descartados Cloudflare R2 y Supabase).
@@ -68,7 +69,7 @@ App web (PWA) de Jhon Faver Mendoza Javela para reemplazar WhatsApp al pasar las
 - ZIP con compresión STORE (las fotos ya vienen comprimidas, es más rápido).
 
 ## Límites conocidos
-- **Al cambiar `Codigo.gs` hay que pegarlo de nuevo en script.google.com e implementar Nueva versión** (la v2 necesita `crearCarpeta` y `miniaturas`; los periodos necesitan las rutas anidadas del script v3; mover, compañeros aparte y botones editables necesitan el v4).
+- **Al cambiar `Codigo.gs` hay que pegarlo de nuevo en script.google.com e implementar Nueva versión** (la v2 necesita `crearCarpeta` y `miniaturas`; los periodos necesitan las rutas anidadas del script v3; mover, compañeros aparte y botones editables necesitan el v4; eliminar a la papelera, el v5).
 - Hubo un caso de archivos mezclados (HTML nuevo con JS viejo) por la caché HTTP de GitHub Pages (10 min): por eso el SW pide todo con `cache: 'no-cache'` y la app se recarga sola cuando se activa un SW nuevo (salvo si hay subidas pendientes).
 - Si Chrome tiene "Sitio de escritorio" activado, la app se ve diminuta; `app.js` lo detecta y muestra un aviso para desactivarlo.
 - Apps Script acepta unos 50 MB por petición: sirve para fotos, no para videos largos.
@@ -83,6 +84,7 @@ App web (PWA) de Jhon Faver Mendoza Javela para reemplazar WhatsApp al pasar las
 - [ ] Versión nativa Android con acceso por IP local.
 
 ## Historial
+- 2026-12-05 — **Eliminar fotos** (selección → 🗑 o desde el visor; a la papelera de Drive; si el script es viejo, se mueven a la carpeta "Papelera"). **Cola persistente**: lo que falta por subir se guarda en el celular y se retoma al abrir. Arreglo: las fotos de Drive no se podían seleccionar/mover porque el `tipo` (mime) pisaba `tipo: 'drive'`. Script v5.
 - 2026-12-05 — Ícono nuevo (túnel + cámara), también en la pantalla del PIN.
 - 2026-12-05 — Cámara más fluida: vista previa 1280×720 a 30 fps; la foto se toma con `takePhoto()` a la resolución máxima del sensor (`getPhotoCapabilities`).
 - 2026-12-05 — Cambiar de periodo (meses cercanos siempre visibles), botones de equipos editables en Ajustes (guardados en el script), subidas de compañeros en carpeta aparte con su nombre, **Mover** fotos entre carpetas. Script v4.

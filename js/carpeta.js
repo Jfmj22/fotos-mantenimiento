@@ -55,7 +55,7 @@ function pintarCabecera() {
 
 // Fotos de Drive + las de la cola que aún no aparecen en Drive.
 function fotos() {
-  const lista = archivos.map((a) => ({ tipo: 'drive', ...a }));
+  const lista = archivos.map((a) => ({ ...a, mime: a.tipo, tipo: 'drive' }));
   const enDrive = new Set(archivos.map((a) => a.id));
   for (const c of itemsDe(actual.nombre)) {
     if (c.estado === 'ok' && enDrive.has(c.fileId)) continue;
@@ -152,6 +152,7 @@ function actualizarSeleccion() {
   const n = seleccion?.size || 0;
   $('#btn-bajar-sel').disabled = !n;
   $('#btn-mover-sel').disabled = !n;
+  $('#btn-borrar-sel').disabled = !n;
   $('#btn-bajar-sel span').textContent = n ? `Descargar (${n})` : 'Descargar';
 }
 
@@ -181,6 +182,30 @@ async function moverSeleccion() {
     olvidarCarpetas();
     aviso(`✅ ${ids.length} movidas a "${partirNombre(destino.nombre).titulo}"`, 4000);
   } catch (err) { aviso(err.message, 5000); }
+}
+
+// Eliminar fotos: van a la papelera de Google Drive (30 días para recuperar).
+// Si el script aún no tiene "eliminarArchivos" (versión vieja), se mueven a
+// una carpeta "Papelera" dentro de Fotos Mantenimiento.
+async function eliminar(ids) {
+  if (!ids.length) return false;
+  const texto = ids.length === 1 ? '¿Eliminar esta foto?' : `¿Eliminar ${ids.length} fotos?`;
+  if (!confirm(`${texto}\n\nQuedan en la papelera de Google Drive por 30 días.`)) return false;
+  aviso('Eliminando…', 60000);
+  try {
+    try {
+      await llamar('eliminarArchivos', { ids });
+    } catch (err) {
+      if (!/Acción desconocida/.test(err.message)) throw err;
+      await llamar('moverArchivos', { ids, destino: 'Papelera' });
+    }
+    archivos = archivos.filter((a) => !ids.includes(a.id));
+    ids.forEach((id) => miniaturas.delete(id));
+    pintarCabecera();
+    pintar();
+    aviso(ids.length === 1 ? 'Foto eliminada' : `${ids.length} fotos eliminadas`, 3000);
+    return true;
+  } catch (err) { aviso(err.message, 5000); return false; }
 }
 
 /* ---------- Visor ---------- */
@@ -245,6 +270,15 @@ export function iniciarCarpeta() {
     pintar(); actualizarSeleccion();
   });
   $('#btn-mover-sel').addEventListener('click', moverSeleccion);
+  $('#btn-borrar-sel').addEventListener('click', async () => {
+    if (await eliminar(archivos.filter((a) => seleccion.has(a.id)).map((a) => a.id))) { salirSeleccion(); pintar(); }
+  });
+  $('#visor-borrar').addEventListener('click', async () => {
+    const f = visorFoto;
+    if (!f) return;
+    if (f.tipo !== 'drive') return aviso('Espera a que termine de subir para eliminarla');
+    if (await eliminar([f.id])) cerrarVisor();
+  });
   $('#btn-bajar-sel').addEventListener('click', () => descargar(archivos.filter((a) => seleccion.has(a.id))));
 
   $('#grilla').addEventListener('click', (e) => {

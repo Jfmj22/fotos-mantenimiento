@@ -389,5 +389,7 @@ body.es-pc .solo-pc { display: inline-flex !important; }
 #acciones-seleccion { gap: 6px; }
 #acciones-seleccion .btn { padding: 0 10px; font-size: .92rem; gap: 6px; }
 #acciones-seleccion .ico { width: 18px; height: 18px; }
-#acciones-seleccion .btn-solo-icono { flex: 0 0 52px; padding: 0; }
+#acciones-seleccion .btn-solo-icono { flex: 0 0 50px; padding: 0; }
+#acciones-seleccion .btn-peligro { border-color: #f5caca; }
+.visor-barra .cam-btn + .cam-btn { margin-left: -4px; }
 #acciones-seleccion #btn-bajar-sel { flex: 1.6; }

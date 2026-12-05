@@ -3,8 +3,9 @@
 import { llamarConProgreso, aBase64 } from './api.js';
 import { SUBIDAS_SIMULTANEAS, REINTENTOS } from './config.js';
 import { enParalelo } from './util.js';
+import { guardarPendiente, borrarPendiente, leerPendientes } from './db.js';
 
-let items = [];   // { id, archivo, nombre, carpeta, estado, error, url, fileId }
+let items = [];   // { id, clave, archivo, nombre, carpeta, estado, error, url, fileId }
 let activo = false;
 let siguienteId = 1;
 const oyentes = new Set();
@@ -33,10 +34,13 @@ export function agregarFotos(archivos, carpeta, { deCamara = false } = {}) {
       nombre = nombreCamara((nombre.split('.').pop() || 'jpg').toLowerCase());
     }
     if (items.some((c) => c.carpeta === carpeta && c.nombre === nombre && c.archivo.size === archivo.size)) continue;
-    items.push({
-      id: siguienteId++, archivo, nombre, carpeta,
-      estado: 'espera', error: '', url: URL.createObjectURL(archivo), fileId: null,
-    });
+    const item = {
+      id: siguienteId++, clave: `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+      archivo, nombre, carpeta, estado: 'espera', error: '', url: URL.createObjectURL(archivo), fileId: null,
+    };
+    items.push(item);
+    // Se guarda en el celular hasta que termine de subir.
+    guardarPendiente({ clave: item.clave, carpeta, nombre, tipo: archivo.type, archivo, creado: Date.now() });
     n++;
   }
   if (n) { avisar(); procesar(); }
@@ -77,6 +81,7 @@ async function subirUna(c) {
         carpeta: c.carpeta, nombre: c.nombre, tipo: c.archivo.type || 'image/jpeg', tamano: c.archivo.size, datos,
       }, () => {});
       c.estado = 'ok'; c.fileId = r.id;
+      borrarPendiente(c.clave);
       avisar();
       return;
     } catch (err) {
@@ -102,6 +107,34 @@ async function procesar() {
   activo = false;
   avisar();
 }
+
+// Al abrir la app: retoma las fotos que quedaron sin subir (por ejemplo
+// si Android cerró la app). Devuelve cuántas retomó.
+export async function restaurarPendientes() {
+  const guardadas = await leerPendientes();
+  let n = 0;
+  for (const g of guardadas) {
+    if (items.some((c) => c.clave === g.clave)) continue;
+    const archivo = g.archivo instanceof File ? g.archivo : new File([g.archivo], g.nombre, { type: g.tipo || 'image/jpeg' });
+    items.push({
+      id: siguienteId++, clave: g.clave, archivo, nombre: g.nombre, carpeta: g.carpeta,
+      estado: 'espera', error: '', url: URL.createObjectURL(archivo), fileId: null,
+    });
+    n++;
+  }
+  if (n) { avisar(); procesar(); }
+  return n;
+}
+
+// Al volver a la app o recuperar internet: reintenta lo que falló.
+function reanudar() {
+  let hay = false;
+  items.forEach((c) => { if (c.estado === 'error') { c.estado = 'espera'; c.error = ''; hay = true; } });
+  if (hay) avisar();
+  procesar();
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) reanudar(); });
+window.addEventListener('online', reanudar);
 
 window.addEventListener('beforeunload', (e) => {
   if (hayPendientes()) { e.preventDefault(); e.returnValue = ''; }
