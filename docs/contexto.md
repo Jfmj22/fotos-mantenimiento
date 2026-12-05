@@ -43,7 +43,6 @@ App web (PWA) de Jhon Faver Mendoza Javela para reemplazar WhatsApp al pasar las
 | `js/periodos.js` | Ciclo Alturas/Suelo 1/Suelo 2: periodo actual, nombres, equipos por tipo |
 | `js/carpeta.js` | Vista de una carpeta: grilla, miniaturas por lotes, galería/cámara, selección, ZIP, visor |
 | `js/cola.js` | **v3: subida en segundo plano.** Guarda cada foto en IndexedDB y avisa al service worker, que sube (2 a la vez, 3 reintentos), sigue con la app minimizada y, con Background Sync (`subir-fotos`), Chrome lo despierta con internet aunque la app esté cerrada. La página solo recibe mensajes `{tipo:'subida', clave, estado, fileId}`. Miniaturas livianas (360 px con `createImageBitmap`) para que la grilla no se ponga lenta. Si no hay service worker, sube desde la página (respaldo). |
-| `js/cola.js (antes)` | Cola de subida automática (por carpeta), reintentos, wake lock; **guarda pendientes en IndexedDB** y los retoma al abrir (`restaurarPendientes`); reintenta al volver a la app o recuperar internet |
 | `js/camara.js` | Cámara en pantalla completa: disparador, linterna, última foto |
 | `js/companero.js` | Pantalla de compañeros (solo subir) |
 | `js/compartidos.js` | Lee/borra las fotos que dejó el service worker al compartir |
@@ -55,7 +54,6 @@ App web (PWA) de Jhon Faver Mendoza Javela para reemplazar WhatsApp al pasar las
 | `js/util.js` | Utilidades: fechas, avisos, hojas, descargas, `enParalelo` |
 | `icons/` | Ícono elegido: arco de túnel naranja + cámara blanca sobre azul (`icono.svg`; PNG 192/512 y `icon-maskable-512.png`) |
 | `sw.js` / `manifest.json` | (además) **trabajador de subida**: lee `fotos-mtto/pendientes` de IndexedDB, usa el PIN/URL del registro `__ajustes`, base64 por pedazos, borra el registro al subir |
-| `sw.js` / `manifest.json` (PWA) | PWA: red primero **sin caché HTTP** (`cache: 'no-cache'`), share target |
 | `apps-script/Codigo.gs` | Servidor en Google (copiar y pegar en script.google.com) |
 | `docs/instalacion.md` | Guía de instalación |
 
