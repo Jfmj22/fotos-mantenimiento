@@ -127,11 +127,11 @@ function filaCarpeta(c, conPeriodo = false, elegir = false) {
     sub = [fecha, origen ? `de ${infoPeriodo(origen).mes} · ${infoPeriodo(origen).tipo}` : ''].filter(Boolean).join(' · ');
   }
   // El chulito (órdenes ya subidas a la plataforma) no va en la papelera ni al elegir carpeta.
-  return `<li class="${c.subida ? 'subida' : ''}"><button class="fila-carpeta" data-id="${escapar(c.id)}">
+  return `<li class="${esSubida(c.id) ? 'subida' : ''}"><button class="fila-carpeta" data-id="${escapar(c.id)}">
       <span class="fila-ico">${icono('carpeta')}</span>
-      <span class="fila-texto"><b>${escapar(titulo)}</b><small>${escapar(sub)}${c.subida ? ' · órdenes subidas' : ''}</small></span>
+      <span class="fila-texto"><b>${escapar(titulo)}</b><small>${escapar(sub)}${esSubida(c.id) ? ' · órdenes subidas' : ''}</small></span>
       ${icono('flecha', 'fila-flecha')}
-    </button>${c.periodo === PAPELERA || elegir ? '' : `<button class="chulo ${c.subida ? 'marcado' : ''}" data-chulo="${escapar(c.id)}" role="checkbox" aria-checked="${!!c.subida}" aria-label="Órdenes subidas a la plataforma" title="Marcar cuando ya subiste las órdenes">${icono('check')}</button>`}</li>`;
+    </button>${c.periodo === PAPELERA || elegir ? '' : `<button class="chulo ${esSubida(c.id) ? 'marcado' : ''}" data-chulo="${escapar(c.id)}" role="checkbox" aria-checked="${esSubida(c.id)}" aria-label="Órdenes subidas a la plataforma" title="Marcar cuando ya subiste las órdenes">${icono('check')}</button>`}</li>`;
 }
 
 function pintarLista() {
@@ -180,22 +180,24 @@ export async function mostrarCarpetas(forzar = false) {
   }
 }
 
-// Chulito: ya subí las órdenes de esta carpeta a la plataforma. Se guarda en
-// el servidor (igual en celular y PC); se ve al instante y vuelve atrás si falla.
-async function alternarSubida(id) {
-  const c = buscarCarpeta(id);
-  if (!c) return;
-  const nuevo = !c.subida;
-  c.subida = nuevo;
-  pintarLista();
-  try {
-    await llamar('marcarSubida', { carpetaId: id, subida: nuevo });
-    guardarLista();
-  } catch (err) {
-    c.subida = !nuevo;
-    pintarLista();
-    aviso(err.message === 'Sin conexión' ? 'Sin internet: no se pudo guardar el chulito' : err.message, 4000);
-  }
+// Chulito: "ya subí las órdenes de esta carpeta a la plataforma". Se guarda
+// solo en este aparato (localStorage), no en el servidor.
+const CLAVE_SUBIDAS = 'fm_subidas';
+function leerSubidas() {
+  try { return JSON.parse(localStorage.getItem(CLAVE_SUBIDAS)) || []; } catch { return []; }
+}
+export function esSubida(id) { return leerSubidas().includes(id); }
+export function alternarSubida(id) {
+  const lista = leerSubidas().filter((x) => x !== id);
+  const nuevo = !esSubida(id);
+  if (nuevo) lista.push(id);
+  try { localStorage.setItem(CLAVE_SUBIDAS, JSON.stringify(lista)); } catch { aviso('No se pudo guardar el chulito', 3000); }
+  if (datos) pintarLista();
+  return nuevo;
+}
+function moverSubida(idViejo, idNuevo) {
+  if (idViejo === idNuevo || !esSubida(idViejo)) return;
+  localStorage.setItem(CLAVE_SUBIDAS, JSON.stringify([...leerSubidas().filter((x) => x !== idViejo), idNuevo]));
 }
 
 async function descargarPeriodo() {
@@ -285,6 +287,7 @@ async function guardarEdicion(sector, periodo, fecha) {
   const idViejo = editando.id;
   let r = await llamar('editarCarpeta', { carpetaId: idViejo, nombre, periodo });
   while (r.pendientes) r = await llamar('editarCarpeta', { carpetaId: idViejo, nombre, periodo, continuar: true });
+  moverSubida(idViejo, r.id);
   const c = datos?.carpetas.find((x) => x.id === idViejo);
   if (c) { c.id = r.id; c.nombre = r.nombre; c.periodo = periodo; }
   if (datos && !datos.periodos.some((p) => p.nombre === periodo)) datos.periodos.unshift({ id: '', nombre: periodo });
@@ -338,7 +341,7 @@ export function iniciarCarpetas(abrir) {
   });
   $('#lista-carpetas').addEventListener('click', (e) => {
     const ch = e.target.closest('.chulo');
-    if (ch) return alternarSubida(ch.dataset.chulo);
+    if (ch) { alternarSubida(ch.dataset.chulo); return; }
     const b = e.target.closest('.fila-carpeta');
     if (b) abrir(b.dataset.id);
   });

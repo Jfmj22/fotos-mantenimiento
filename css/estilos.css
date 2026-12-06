@@ -485,3 +485,6 @@ body.en-papelera #vista-carpeta .barra { background: linear-gradient(135deg, #5b
 .chulo svg { width: 22px; height: 22px; }
 .chulo.marcado { background: #1f9d55; border-color: #1f9d55; color: #fff; }
 .subida .fila-ico { background: #e3f6ea; color: #1f9d55; }
+
+.chulo-barra { color: var(--texto-3); }
+.chulo-barra.marcado { background: #1f9d55; color: #fff; }

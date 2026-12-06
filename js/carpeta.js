@@ -6,7 +6,7 @@ import { $, escapar, aviso, partirNombre, descargarBlob, enParalelo, abrirModal,
 import { agregarFotos, itemsDe, resumen, reintentar, suscribir } from './cola.js';
 import { camaraDisponible, abrirCamara } from './camara.js';
 import { descargarFotos, bajarUna } from './descargar.js';
-import { obtenerCarpetas, buscarCarpeta, elegirCarpeta, olvidarCarpetas, pedirEditarCarpeta } from './carpetas.js';
+import { obtenerCarpetas, buscarCarpeta, elegirCarpeta, olvidarCarpetas, pedirEditarCarpeta, esSubida, alternarSubida } from './carpetas.js';
 import { PAPELERA, DIAS_PAPELERA } from './periodos.js';
 import { equiposDe, infoPeriodo } from './periodos.js';
 
@@ -67,6 +67,15 @@ function aplicarModo() {
     $('#acciones-papelera').classList.toggle('oculto', !pap);
   }
   $('#btn-editar-carpeta').classList.toggle('oculto', pap || !!seleccion);
+  $('#btn-chulo-carpeta').classList.toggle('oculto', pap || !!seleccion);
+  pintarChulo();
+}
+
+function pintarChulo() {
+  const on = !!actual && esSubida(actual.id);
+  const b = $('#btn-chulo-carpeta');
+  b.classList.toggle('marcado', on);
+  b.setAttribute('aria-checked', on);
 }
 
 function pintarCabecera() {
@@ -168,7 +177,7 @@ function entrarSeleccion(idInicial) {
   $('#acciones-normal').classList.add('oculto');
   $('#acciones-papelera').classList.add('oculto');
   $('#acciones-seleccion').classList.remove('oculto');
-  ['#btn-volver', '#btn-seleccionar', '#btn-editar-carpeta'].forEach((x) => $(x).classList.add('oculto'));
+  ['#btn-volver', '#btn-seleccionar', '#btn-editar-carpeta', '#btn-chulo-carpeta'].forEach((x) => $(x).classList.add('oculto'));
   ['#btn-cancelar-sel', '#btn-todas'].forEach((x) => $(x).classList.remove('oculto'));
   document.body.classList.add('seleccionando');
   pintar();
@@ -180,7 +189,7 @@ function salirSeleccion() {
   $('#acciones-normal').classList.toggle('oculto', esPapelera());
   $('#acciones-papelera').classList.toggle('oculto', !esPapelera());
   $('#acciones-seleccion').classList.add('oculto');
-  ['#btn-volver', '#btn-seleccionar', '#btn-editar-carpeta'].forEach((x) => $(x).classList.remove('oculto'));
+  ['#btn-volver', '#btn-seleccionar', '#btn-editar-carpeta', '#btn-chulo-carpeta'].forEach((x) => $(x).classList.remove('oculto'));
   ['#btn-cancelar-sel', '#btn-todas'].forEach((x) => $(x).classList.add('oculto'));
   document.body.classList.remove('seleccionando');
   if (actual) pintarCabecera();
@@ -417,6 +426,12 @@ export function iniciarCarpeta() {
   $('#btn-zip').addEventListener('click', () => descargar(archivos));
 
   $('#btn-seleccionar').addEventListener('click', () => entrarSeleccion());
+  $('#btn-chulo-carpeta').addEventListener('click', () => {
+    if (!actual) return;
+    const on = alternarSubida(actual.id);
+    pintarChulo();
+    aviso(on ? '✅ Marcada: órdenes subidas' : 'Chulito quitado', 2500);
+  });
   $('#btn-editar-carpeta').addEventListener('click', () => {
     if (!actual) return;
     // Las fotos pendientes van por nombre de carpeta: se espera a que terminen.
