@@ -38,7 +38,7 @@ export async function abrirCamara(carpeta, callback, equipos = []) {
       // completa con ImageCapture, así que esto no baja la calidad.
       video: {
         facingMode: { ideal: 'environment' },
-        width: { ideal: 1280 }, height: { ideal: 720 },
+        width: { ideal: 1280 }, height: { ideal: 960 },   // 4:3, como la foto
         frameRate: { ideal: 30, max: 30 },
       },
     });
@@ -60,6 +60,12 @@ export async function abrirCamara(carpeta, callback, equipos = []) {
       }
     }).catch(() => {});
   }
+
+  // Zoom al mínimo (algunos celulares abren la vista previa acercada).
+  try {
+    const z = pista.getCapabilities?.().zoom;
+    if (z) pista.applyConstraints({ advanced: [{ zoom: z.min }] }).catch(() => {});
+  } catch { }
 
   // Linterna (muy útil en túneles y de noche), si el celular la tiene.
   linterna = false;

@@ -22,8 +22,9 @@ async function tabla(modo) {
 const esperar = (req) => new Promise((res, rej) => { req.onsuccess = () => res(req.result); req.onerror = () => rej(req.error); });
 
 // registro: { clave, carpeta, nombre, tipo, archivo (Blob), creado }
+// Devuelve false si no se pudo guardar en el celular (p. ej. sin espacio).
 export async function guardarPendiente(registro) {
-  try { await esperar((await tabla('readwrite')).put(registro)); } catch { /* sin almacenamiento: sigue en memoria */ }
+  try { await esperar((await tabla('readwrite')).put(registro)); return true; } catch { return false; }
 }
 
 export async function borrarPendiente(clave) {

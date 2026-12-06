@@ -5,7 +5,7 @@
 // Si no hay service worker (raro), se sube desde la página como respaldo.
 import { subirFoto } from './api.js';
 import { API_URL, SUBIDAS_SIMULTANEAS, REINTENTOS } from './config.js';
-import { enParalelo } from './util.js';
+import { enParalelo, aviso } from './util.js';
 import { obtenerPin } from './pin.js';
 import { guardarPendiente, borrarPendiente, leerPendientes, guardarAjustesSubida } from './db.js';
 import { comprimir, calidadGuardada } from './compresion.js';
@@ -80,6 +80,8 @@ function nuevoItem(datos) {
 // Drive; esas se omiten (así, al volver a escoger las mismas fotos, solo se
 // suben las que faltan). alOmitir(n) avisa cuántas se omitieron.
 export function agregarFotos(archivos, carpeta, { deCamara = false, original, yaSubidas = null, alOmitir = null } = {}) {
+  // Pide al navegador que no borre las fotos pendientes si falta espacio.
+  try { navigator.storage?.persist?.(); } catch { }
   const sinComprimir = original ?? (calidadGuardada() === 'original');
   let omitidas = 0;
   const nuevos = [];
@@ -124,10 +126,11 @@ async function preparar() {
         c.nombre = c.nombre.replace(/\.\w+$/, '') + '.jpg';
       }
     }
-    await guardarPendiente({
+    const guardada = await guardarPendiente({
       clave: c.clave, carpeta: c.carpeta, nombre: c.nombre, tipo: c.archivo.type, archivo: c.archivo,
       estado: 'espera', pin: obtenerPin(), url: API_URL, creado: Date.now(),
     });
+    if (!guardada) aviso('⚠️ No hay espacio en el celular: esta foto no queda guardada si se cierra la app. Libera espacio.', 8000);
     c.listo = true;
     pedirSubida();
   }
