@@ -273,7 +273,7 @@ body.es-pc .solo-pc { display: inline-flex !important; }
 .visor-estado { position: absolute; bottom: 24px; color: #fff; font-size: .9rem; opacity: .8; }
 
 /* ---------- Eliminando fotos ---------- */
-.foto.borrando img { opacity: .45; }
+.foto.borrando { opacity: .45; transform: scale(.88); transition: opacity .4s, transform .4s; pointer-events: none; }
 .foto-borrando {
   position: absolute; top: 5px; right: 5px; width: 28px; height: 28px; border-radius: 50%;
   display: flex; align-items: center; justify-content: center;

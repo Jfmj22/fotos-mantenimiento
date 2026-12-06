@@ -114,12 +114,11 @@ function pintar() {
     const marca = f.tipo === 'cola' && f.estado !== 'ok'
       ? `<span class="foto-estado ${f.estado}">${f.estado === 'error' ? icono('alerta') : '<span class="giro claro"></span>'}</span>`
       : '';
-    const borrando = borrandoIds.has(f.id) ? `<span class="foto-borrando" title="Eliminando">${icono('basura')}</span>` : '';
     const sel = seleccion ? `<span class="foto-check ${seleccion.has(f.id) ? 'on' : ''}">${icono('check')}</span>` : '';
     const respaldo = f.tipo === 'drive' ? ` onerror="this.onerror=null;this.src='${escapar(urlFoto(f.id))}'"` : '';
-    return `<button class="foto ${seleccion?.has(f.id) ? 'marcada' : ''} ${borrandoIds.has(f.id) ? 'borrando' : ''}" data-id="${escapar(f.id)}" data-tipo="${f.tipo}">
+    return `<button class="foto ${seleccion?.has(f.id) ? 'marcada' : ''}" data-id="${escapar(f.id)}" data-tipo="${f.tipo}">
         ${src ? `<img src="${escapar(src)}" alt="" loading="lazy" decoding="async"${respaldo}>` : `<span class="foto-vacia">${icono('imagen')}</span>`}
-        ${marca}${sel}${borrando}
+        ${marca}${sel}
       </button>`;
   }).join('');
   pintarEstado();
@@ -268,9 +267,21 @@ function partir(lista, n) {
   return lotes;
 }
 
-// Fotos que se están eliminando por detrás: siguen en la grilla con una
-// papelera roja en la esquina hasta que el servidor confirma.
-const borrandoIds = new Set();
+// Las fotos eliminadas salen al instante: se marcan con una papelera roja
+// un momento (se ven cuáles son) y se quitan de la grilla SIN volver a
+// dibujarla toda (así las demás no parpadean ni recargan).
+function quitarDeGrilla(ids) {
+  const fijos = new Set(ids);
+  const botones = [...document.querySelectorAll('#grilla .foto')].filter((b) => fijos.has(b.dataset.id));
+  botones.forEach((b) => {
+    b.classList.add('borrando');
+    b.insertAdjacentHTML('beforeend', `<span class="foto-borrando">${icono('basura')}</span>`);
+  });
+  setTimeout(() => {
+    botones.forEach((b) => b.remove());
+    if (actual && !fotos().length) pintar();   // si no queda ninguna, muestra "Carpeta vacía"
+  }, 450);
+}
 
 async function eliminar(ids, alEmpezar) {
   if (!ids.length) return false;
@@ -282,8 +293,9 @@ async function eliminar(ids, alEmpezar) {
   alEmpezar?.();   // p. ej. salir de la selección o cerrar el visor, ya mismo
   const carpeta = { ...actual };
   const quitadas = archivos.filter((a) => ids.includes(a.id));
-  ids.forEach((i) => borrandoIds.add(i));
-  pintar();
+  archivos = archivos.filter((a) => !ids.includes(a.id));
+  pintarCabecera();
+  quitarDeGrilla(ids);
 
   const texto = definitivo
     ? `${ids.length} ${ids.length === 1 ? 'foto borrada' : 'fotos borradas'}`
@@ -296,14 +308,12 @@ async function eliminar(ids, alEmpezar) {
   await enParalelo(partir(ids, 15), 3, async (lote) => {
     try {
       await llamar(definitivo ? 'eliminarDefinitivo' : 'eliminarArchivos', { ids: lote, carpetaId: carpeta.id });
-      archivos = archivos.filter((a) => !lote.includes(a.id));   // ya se borraron: salen de la grilla
     } catch (err) { fallidas.push(...lote); motivo = err.message; }
-    lote.forEach((i) => borrandoIds.delete(i));
-    if (actual?.id === carpeta.id) { pintarCabecera(); pintar(); }
   });
   olvidarCarpetas();
 
   if (fallidas.length) {
+    devolver(carpeta.id, quitadas.filter((a) => fallidas.includes(a.id)));
     aviso(`No se pudieron eliminar ${fallidas.length}: ${motivo || 'sin conexión'}`, 9000);
   }
   if (deshacer) await deshacerEliminar(carpeta, quitadas.filter((a) => !fallidas.includes(a.id)));
@@ -480,7 +490,7 @@ export function iniciarCarpeta() {
     const b = e.target.closest('.foto');
     if (!b) return;
     const f = fotos().find((x) => x.id === b.dataset.id);
-    if (!f || borrandoIds.has(f.id)) return;
+    if (!f) return;
     if (f.tipo === 'cola' && f.estado === 'error') return reintentar(actual.nombre);
     if (seleccion) { if (f.tipo === 'drive') alternar(f.id); return; }
     abrirVisor(f);
