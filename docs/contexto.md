@@ -23,7 +23,7 @@
 
 **Falta (en este orden):**
 1. **Probar la app completa** contra `wrangler dev` (la prueba de navegador quedó interrumpida): login con token, crear carpeta, galería y cámara (subida por SW), miniaturas, visor, compartir, eliminar + Deshacer, papelera/restaurar, editar carpeta (cambia el id/ruta), mover, compañeros, ZIP en PC, omitir repetidas.
-2. **Migración Drive → R2**: función nueva en `apps-script/Codigo.gs` (p. ej. `migrarAR2()`) que recorra `Fotos Mantenimiento` (periodos, carpetas, compañeros; la papelera se puede omitir), suba cada foto con `UrlFetchApp` a `/subir` (binario, `Authorization: Bearer <token>`) y su miniatura (`getThumbnail`) a `/mini`; por lotes que quepan en 6 min, guardando el avance en Script Properties, para ejecutarla varias veces hasta que diga "Terminado". Antes: `importarAjustes` con el PIN real, PIN de compañeros y `CONFIG`. El usuario decidió **pasar las fotos de Drive a R2**.
+2. **Migración Drive → R2** — **código escrito (2026-12-06), sin ejecutar**: al final de `apps-script/Codigo.gs` hay `migrarAjustes()` (copia PIN, PIN de compañeros y botones de equipos con `importarAjustes`; ejecutar UNA vez), `migrarAR2()` (recorre `Fotos Mantenimiento` con carpetas, subcarpetas y compañeros, omite la Papelera; sube cada foto binaria a `/subir` y su miniatura `getThumbnail` a `/mini`; guarda el avance en la propiedad `MIGRACION`; se ejecuta varias veces hasta que el registro diga "TERMINADO"; repetirla es segura porque el Worker omite fotos con mismo nombre y tamaño) y `migrarReiniciar()`. Pasos para el usuario: pegar el script en script.google.com → ejecutar `migrarAjustes` → ejecutar `migrarAR2` hasta "TERMINADO" → revisar el registro (fallos). Después verificar en el bucket que las cantidades coincidan.
 3. Unir `r2-migracion` a `main` (con permiso del usuario) y avisarle qué probar.
 4. Después: **archivo automático en el PC de Cajamarca** (rclone + Programador de tareas de Windows): fotos con más de 10 días bajan a una carpeta local con la misma estructura y se borran de R2. Con R2 se usan las llaves S3 de R2 (crear token de API de R2 en el panel).
 
@@ -134,6 +134,7 @@ App web (PWA) de Jhon Faver Mendoza Javela para reemplazar WhatsApp al pasar las
 - [ ] Versión nativa Android con acceso por IP local.
 
 ## Historial
+- 2026-12-06 — Respuesta a "¿ya cambió todo a Cloudflare?": **no**; `main` (Drive) sigue siendo lo que usa la app, el bucket está vacío y `r2-migracion` sin unir ni probar en navegador. Se escribió el código de migración Drive → R2 (`migrarAjustes`, `migrarAR2`, `migrarReiniciar` en `Codigo.gs`); no se ejecutó ni se probó contra el Worker.
 - 2026-12-05 (noche) — **Inicio de la migración a Cloudflare R2**: bucket y Worker publicados; código en la rama `r2-migracion` (ver arriba). `main` sigue con Drive.
 - 2026-12-05 — Diagnóstico: los avisos de eliminar/restaurar muestran el error real del script, y Ajustes muestra la versión del script conectado (`VERSION_SCRIPT` en `js/ajustes.js`, subirla cuando cambie `Codigo.gs`). Caso: "No se pudieron eliminar 7" en el celular.
 - 2026-12-05 — El chip Papelera se muestra siempre (antes solo si tenía fotos).

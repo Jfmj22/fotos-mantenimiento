@@ -526,3 +526,145 @@ function instalar() {
   const r = raiz_();
   Logger.log('Carpeta lista: ' + r.getName() + ' (' + r.getUrl() + ')');
 }
+
+/* ---------- Migración a Cloudflare R2 (temporal) ----------
+ * Pasos (en el editor de script.google.com, botón Ejecutar):
+ *   1. Pegar este archivo y ejecutar `migrarAjustes` UNA vez (copia PIN, PIN de
+ *      compañeros y botones de equipos al servidor nuevo).
+ *   2. Ejecutar `migrarAR2` las veces que haga falta, hasta que el registro diga
+ *      "TERMINADO". Cada vez sigue donde se quedó (tarda hasta ~5 min).
+ *   3. Si quieres volver a empezar de cero: `migrarReiniciar`.
+ * Es seguro repetirla: el servidor omite las fotos que ya están (mismo nombre y tamaño). */
+const R2_URL = 'https://fotos-mantenimiento.jfmj.workers.dev';
+const R2_MS_MAX = 5 * 60 * 1000; // el límite de Apps Script es 6 min
+
+function r2Api_(cuerpo, token) {
+  const r = UrlFetchApp.fetch(R2_URL + '/api', {
+    method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+    headers: token ? { Authorization: 'Bearer ' + token } : {},
+    payload: JSON.stringify(cuerpo),
+  });
+  const j = JSON.parse(r.getContentText());
+  if (!j.ok) throw new Error(j.error || 'Error del servidor nuevo');
+  return j;
+}
+
+// Entra al servidor nuevo con el PIN real y devuelve el token de admin.
+function r2Token_() {
+  return r2Api_({ accion: 'ping', pin: props.getProperty('PIN') || PIN_INICIAL }).token;
+}
+
+function migrarAjustes() {
+  const nuevoPin = props.getProperty('PIN') || PIN_INICIAL;
+  const comp = props.getProperty('PIN_COMPANEROS') || '';
+  const cfg = props.getProperty('CONFIG');
+  // El servidor nuevo arranca con PIN 1234; si ya se importó, esto avisa.
+  const token = r2Api_({ accion: 'ping', pin: '1234' }).token;
+  r2Api_({ accion: 'importarAjustes', nuevoPin: nuevoPin, pinCompaneros: comp, config: cfg ? JSON.parse(cfg) : null }, token);
+  Logger.log('Ajustes copiados. PIN de compañeros: ' + (comp ? 'sí' : 'no') + ' · Botones de equipos: ' + (cfg ? 'sí' : 'no'));
+}
+
+function migrarReiniciar() {
+  props.deleteProperty('MIGRACION');
+  Logger.log('Migración reiniciada.');
+}
+
+function migrarAR2() {
+  const inicio = Date.now();
+  const token = r2Token_();
+  let est = JSON.parse(props.getProperty('MIGRACION') || 'null');
+  if (!est) {
+    // Cola de carpetas por recorrer: cada periodo y "Subidas de compañeros".
+    // La Papelera se omite.
+    est = { cola: [], actual: null, fotos: 0, repetidas: 0, fallos: 0, ultimosFallos: [] };
+    const it = raiz_().getFolders();
+    while (it.hasNext()) {
+      const f = it.next();
+      if (f.getName() === CARPETA_PAPELERA) continue;
+      est.cola.push({ id: f.getId(), ruta: f.getName() });
+    }
+    est.cola.reverse(); // así se pasa de la última a la primera con pop()
+  }
+  const guardar = () => props.setProperty('MIGRACION', JSON.stringify(est));
+
+  while (Date.now() - inicio < R2_MS_MAX) {
+    if (!est.actual) {
+      const sig = est.cola.pop();
+      if (!sig) break;
+      est.actual = { id: sig.id, ruta: sig.ruta, token: null, subCarpetas: false };
+      guardar();
+    }
+    const a = est.actual;
+    const carpeta = DriveApp.getFolderById(a.id);
+    // Primero las subcarpetas (se agregan a la cola; la carpeta vacía se crea aparte).
+    if (!a.subCarpetas) {
+      const sub = carpeta.getFolders();
+      let n = 0;
+      while (sub.hasNext()) {
+        const s = sub.next();
+        est.cola.push({ id: s.getId(), ruta: a.ruta + '/' + s.getName() });
+        n++;
+      }
+      a.subCarpetas = true;
+      a.tieneSub = n > 0;
+      guardar();
+    }
+    // Luego las fotos de esta carpeta, con el avance guardado (continuationToken).
+    const archivos = a.token ? DriveApp.continueFileIterator(a.token) : carpeta.getFiles();
+    let huboArchivos = !!a.vistas;
+    let tiempoAgotado = false;
+    while (archivos.hasNext()) {
+      if (Date.now() - inicio > R2_MS_MAX) { tiempoAgotado = true; break; }
+      const f = archivos.next();
+      huboArchivos = true;
+      try {
+        const r = migrarArchivo_(f, a.ruta, token);
+        if (r.repetida) est.repetidas++; else est.fotos++;
+      } catch (e) {
+        est.fallos++;
+        est.ultimosFallos.push(a.ruta + '/' + f.getName() + ': ' + e.message);
+        est.ultimosFallos = est.ultimosFallos.slice(-10);
+      }
+      a.token = archivos.getContinuationToken();
+      a.vistas = true;
+      if ((est.fotos + est.repetidas + est.fallos) % 10 === 0) guardar();
+    }
+    if (tiempoAgotado) { guardar(); break; }
+    // Carpeta sin fotos ni subcarpetas: se crea vacía para que exista.
+    if (!huboArchivos && !a.tieneSub) {
+      try { r2Api_({ accion: 'crearCarpeta', nombre: a.ruta }, token); } catch (e) { est.fallos++; est.ultimosFallos.push(a.ruta + ': ' + e.message); }
+    }
+    est.actual = null;
+    guardar();
+  }
+
+  const termino = !est.actual && !est.cola.length;
+  guardar();
+  Logger.log((termino ? 'TERMINADO' : 'FALTA — vuelve a ejecutar migrarAR2') +
+    ' · subidas: ' + est.fotos + ' · ya estaban: ' + est.repetidas + ' · fallos: ' + est.fallos +
+    ' · carpetas pendientes: ' + est.cola.length + (est.actual ? ' (+1 en curso: ' + est.actual.ruta + ')' : ''));
+  if (est.ultimosFallos.length) Logger.log('Últimos fallos:\n' + est.ultimosFallos.join('\n'));
+}
+
+// Sube una foto y su miniatura al servidor nuevo. El archivo conserva su nombre.
+function migrarArchivo_(f, ruta, token) {
+  const cab = { Authorization: 'Bearer ' + token };
+  const blob = f.getBlob();
+  const q = '?ruta=' + encodeURIComponent(ruta) + '&nombre=' + encodeURIComponent(f.getName());
+  const r = UrlFetchApp.fetch(R2_URL + '/subir' + q, {
+    method: 'post', contentType: blob.getContentType() || 'image/jpeg', headers: cab,
+    payload: blob.getBytes(), muteHttpExceptions: true,
+  });
+  const j = JSON.parse(r.getContentText());
+  if (!j.ok) throw new Error(j.error || 'No se pudo subir');
+  if (j.repetida) return { repetida: true };
+  try {
+    const m = f.getThumbnail();
+    if (m) {
+      UrlFetchApp.fetch(R2_URL + '/mini?id=' + encodeURIComponent(j.id), {
+        method: 'post', contentType: 'image/jpeg', headers: cab, payload: m.getBytes(), muteHttpExceptions: true,
+      });
+    }
+  } catch (e) { /* sin miniatura: la app usa la foto */ }
+  return { repetida: false };
+}
