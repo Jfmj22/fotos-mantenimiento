@@ -267,6 +267,24 @@ function partir(lista, n) {
   return lotes;
 }
 
+// Insignia roja (papelera + cuántas faltan) en la esquina superior derecha
+// mientras las fotos se están eliminando por detrás.
+let porBorrar = 0;
+function pintarBorrando(delta) {
+  porBorrar = Math.max(0, porBorrar + delta);
+  let el = document.querySelector('#borrando');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'borrando';
+    el.className = 'borrando oculto';
+    el.setAttribute('role', 'status');
+    document.body.appendChild(el);
+  }
+  el.innerHTML = `${icono('basura')}<b>${porBorrar}</b>`;
+  el.title = `Eliminando ${porBorrar} ${porBorrar === 1 ? 'foto' : 'fotos'}…`;
+  el.classList.toggle('oculto', porBorrar === 0);
+}
+
 async function eliminar(ids, alEmpezar) {
   if (!ids.length) return false;
   const definitivo = esPapelera();
@@ -289,10 +307,12 @@ async function eliminar(ids, alEmpezar) {
 
   const fallidas = [];
   let motivo = '';
+  pintarBorrando(ids.length);
   await enParalelo(partir(ids, 15), 3, async (lote) => {
     try {
       await llamar(definitivo ? 'eliminarDefinitivo' : 'eliminarArchivos', { ids: lote, carpetaId: carpeta.id });
     } catch (err) { fallidas.push(...lote); motivo = err.message; }
+    pintarBorrando(-lote.length);
   });
   olvidarCarpetas();
 
