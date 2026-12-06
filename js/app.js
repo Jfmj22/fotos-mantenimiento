@@ -28,7 +28,11 @@ function mostrar(vista) {
 function enrutar() {
   if (!obtenerPin()) return mostrar('pin');
   if (!esAdmin()) return mostrar('subir');
-  const [ruta, id] = location.hash.slice(1).split('/');
+  // #carpeta/<ruta codificada>  (el id de una carpeta es su ruta en R2)
+  const h = location.hash.slice(1);
+  const ruta = h.split('/')[0];
+  let id = h.slice(ruta.length + 1);
+  try { id = decodeURIComponent(id); } catch { }
   if (ruta === 'carpeta' && id) {
     mostrar('carpeta');
     if (carpetaActual()?.id !== id || !document.querySelector('#grilla .foto, #grilla .vacio')) abrirCarpeta(id);
@@ -54,7 +58,7 @@ async function atenderCompartidos() {
   let omitidas = 0;
   const n = agregarFotos(archivos, c.nombre, { yaSubidas, alOmitir: (k) => { omitidas = k; } });
   if (omitidas) aviso(n ? `Subiendo ${n} · ${omitidas} ya estaban` : `Todas ya estaban en la carpeta (${omitidas})`, 4000);
-  location.hash = `#carpeta/${c.id}`;
+  location.hash = `#carpeta/${encodeURIComponent(c.id)}`;
 }
 
 function salir() {
@@ -71,7 +75,7 @@ async function entrar(e) {
   msg.textContent = 'Verificando…';
   try {
     const r = await llamar('ping', {}, pin);
-    guardarPin(pin, $('#recordar').checked, r.rol || 'admin');
+    guardarPin(r.token, $('#recordar').checked, r.rol || 'admin');   // se guarda la sesión, no el PIN
     $('#pin').value = '';
     msg.textContent = '';
     cargarConfig();
@@ -89,8 +93,8 @@ async function cambiarPin(e) {
   const msg = $('#ajustes-msg');
   if (!/^\d{4,8}$/.test(nuevo)) return (msg.textContent = 'Debe tener de 4 a 8 números');
   try {
-    await llamar('cambiarPin', { nuevoPin: nuevo });
-    guardarPin(nuevo, pinRecordado(), 'admin');
+    const r = await llamar('cambiarPin', { nuevoPin: nuevo });
+    if (r.token) guardarPin(r.token, pinRecordado(), 'admin');
     $('#nuevo-pin').value = '';
     msg.textContent = '✅ PIN cambiado';
   } catch (err) { msg.textContent = err.message; }
@@ -104,6 +108,7 @@ async function pinCompaneros(e) {
   try {
     const r = await llamar('pinCompaneros', { nuevoPin: nuevo });
     $('#pin-companeros').value = '';
+    if (r.token) guardarPin(r.token, pinRecordado(), 'admin');
     msg.textContent = r.activo ? '✅ PIN de compañeros guardado' : 'PIN de compañeros desactivado';
   } catch (err) { msg.textContent = err.message; }
 }
@@ -140,7 +145,7 @@ $('#btn-salir-comp').addEventListener('click', salir);
 window.addEventListener('hashchange', enrutar);
 
 iniciarCamara();
-iniciarCarpetas((id) => { location.hash = `#carpeta/${id}`; });
+iniciarCarpetas((id) => { location.hash = `#carpeta/${encodeURIComponent(id)}`; });
 iniciarCarpeta();
 iniciarCompanero();
 iniciarAjustes();

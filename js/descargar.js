@@ -1,11 +1,8 @@
 // Descarga de fotos desde Drive: una sola se baja directa; varias, en ZIP.
-import { llamar, deBase64 } from './api.js';
+import { bajarFoto } from './api.js';
 import { descargarBlob, enParalelo } from './util.js';
 
-export async function bajarUna(id) {
-  const r = await llamar('descargar', { id });
-  return new Blob([deBase64(r.datos)], { type: r.tipo });
-}
+export const bajarUna = (id) => bajarFoto(id);
 
 export async function descargarFotos(nombreZip, archivos, alEstado = () => {}, { siempreZip = false } = {}) {
   if (!archivos.length) return;
@@ -26,13 +23,13 @@ export async function descargarFotos(nombreZip, archivos, alEstado = () => {}, {
 
   await enParalelo(archivos, 3, async (a) => {
     try {
-      const r = await llamar('descargar', { id: a.id });
+      const blob = await bajarFoto(a.id);
       // Si viene de varias carpetas (periodo completo), cada una va en su subcarpeta del ZIP.
-      const base = a.carpeta ? `${a.carpeta}/${r.nombre}` : r.nombre;
+      const base = a.carpeta ? `${a.carpeta}/${a.nombre}` : a.nombre;
       let nombre = base;
       for (let k = 2; usados.has(nombre); k++) nombre = base.replace(/(\.\w+)?$/, `_${k}$1`);
       usados.add(nombre);
-      zip.file(nombre, deBase64(r.datos), { binary: true });
+      zip.file(nombre, blob, { binary: true });
     } catch { fallidas.push(a.nombre); }
     alEstado(`Descargando ${++hechas} de ${archivos.length}…`);
   });

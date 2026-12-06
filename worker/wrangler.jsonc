@@ -1,0 +1,14 @@
+{
+  // Servidor de Fotos Mantenimiento en Cloudflare (Worker + R2).
+  // Ver worker/README.md
+  "name": "fotos-mantenimiento",
+  "main": "src/index.js",
+  "compatibility_date": "2026-11-01",
+  "r2_buckets": [
+    { "binding": "FOTOS", "bucket_name": "fotos-mantenimiento" }
+  ],
+  // Vacía la papelera (fotos con más de 30 días) todos los días a las 3 a. m. de Colombia.
+  "triggers": { "crons": ["0 8 * * *"] },
+  "vars": { "DIAS_PAPELERA": "30" }
+  // Secreto (no va aquí): SECRETO  → wrangler secret put SECRETO
+}

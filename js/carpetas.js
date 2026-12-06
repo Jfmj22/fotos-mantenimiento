@@ -89,7 +89,7 @@ function filaCarpeta(c, conPeriodo = false) {
     const origen = c.nombre.split('/').slice(1, -1)[0];
     sub = [fecha, origen ? `de ${infoPeriodo(origen).mes} · ${infoPeriodo(origen).tipo}` : ''].filter(Boolean).join(' · ');
   }
-  return `<li><button class="fila-carpeta" data-id="${c.id}">
+  return `<li><button class="fila-carpeta" data-id="${escapar(c.id)}">
       <span class="fila-ico">${icono('carpeta')}</span>
       <span class="fila-texto"><b>${escapar(titulo)}</b><small>${escapar(sub)}</small></span>
       ${icono('flecha', 'fila-flecha')}
@@ -224,11 +224,14 @@ export function pedirEditarCarpeta(carpeta, callback) {
 
 async function guardarEdicion(sector, periodo, fecha) {
   const nombre = `${fecha || fechaHoy()} ${sector.trim()}`;
-  const r = await llamar('editarCarpeta', { carpetaId: editando.id, nombre, periodo });
-  const c = datos?.carpetas.find((x) => x.id === editando.id);
-  if (c) { c.nombre = r.nombre; c.periodo = periodo; }
+  // El servidor mueve las fotos por tandas: se repite hasta terminar.
+  const idViejo = editando.id;
+  let r = await llamar('editarCarpeta', { carpetaId: idViejo, nombre, periodo });
+  while (r.pendientes) r = await llamar('editarCarpeta', { carpetaId: idViejo, nombre, periodo, continuar: true });
+  const c = datos?.carpetas.find((x) => x.id === idViejo);
+  if (c) { c.id = r.id; c.nombre = r.nombre; c.periodo = periodo; }
   if (datos && !datos.periodos.some((p) => p.nombre === periodo)) datos.periodos.unshift({ id: '', nombre: periodo });
-  return { ...editando, nombre: r.nombre, periodo };
+  return { ...editando, id: r.id, nombre: r.nombre, periodo };
 }
 
 /* ---------- Elegir carpeta (fotos compartidas) ---------- */

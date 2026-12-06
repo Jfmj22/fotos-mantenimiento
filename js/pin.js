@@ -1,5 +1,6 @@
-// Guarda el PIN y el rol ('admin' o 'companero'): en localStorage si el
-// usuario marcó "Recordar", o solo mientras la pestaña esté abierta.
+// Guarda la sesión (el token que entrega el servidor al entrar con el PIN)
+// y el rol ('admin' o 'companero'): en localStorage si el usuario marcó
+// "Recordar", o solo mientras la pestaña esté abierta. El PIN en sí no se guarda.
 const CLAVE = 'fm_pin';
 const CLAVE_ROL = 'fm_rol';
 

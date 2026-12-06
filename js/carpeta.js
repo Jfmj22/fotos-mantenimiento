@@ -1,7 +1,6 @@
-// Vista de una carpeta: fotos (de Drive y las que se están subiendo),
+// Vista de una carpeta: fotos (de la nube y las que se están subiendo),
 // cámara, galería, selección y descarga.
-import { llamar, deBase64 } from './api.js';
-import { miniaturasGuardadas, guardarMiniatura } from './miniaturas.js';
+import { llamar, urlMini, urlFoto } from './api.js';
 import { icono } from './iconos.js';
 import { $, escapar, aviso, partirNombre, descargarBlob, enParalelo, abrirModal, cerrarModal } from './util.js';
 import { agregarFotos, itemsDe, resumen, reintentar, suscribir } from './cola.js';
@@ -12,8 +11,8 @@ import { PAPELERA, DIAS_PAPELERA } from './periodos.js';
 import { equiposDe, infoPeriodo } from './periodos.js';
 
 let actual = null;          // { id, nombre }
-let archivos = [];          // de Drive: { id, nombre, tamano }
-const miniaturas = new Map(); // id → src (miniatura liviana)
+let archivos = [];          // de la nube (R2): { id: clave, nombre, tamano }
+const miniaturas = new Map(); // id → miniatura local (fotos subidas en esta sesión)
 const completas = new Map();  // id → foto completa local (las subidas en esta sesión)
 let seleccion = null;       // Set de ids cuando está en modo selección
 let cargaId = 0;
@@ -37,7 +36,6 @@ export async function abrirCarpeta(id) {
     archivos = r.archivos;
     pintarCabecera();
     pintar();
-    cargarMiniaturas(miCarga);
   } catch (err) {
     if (miCarga !== cargaId) return;
     $('#grilla').innerHTML = `<div class="vacio error">${icono('alerta')}<p>${escapar(err.message)}</p></div>`;
@@ -46,7 +44,7 @@ export async function abrirCarpeta(id) {
 
 export function carpetaActual() { return actual; }
 
-// Nombres de las fotos que ya están en Drive en la carpeta abierta.
+// Nombres de las fotos que ya están en la nube en la carpeta abierta.
 function nombresEnCarpeta() { return new Set(archivos.map((a) => a.nombre)); }
 
 const esPapelera = () => !!actual?.nombre?.startsWith(PAPELERA + '/');
@@ -80,7 +78,7 @@ function pintarCabecera() {
 
 /* ---------- Grilla ---------- */
 
-// Fotos de Drive + las de la cola que aún no aparecen en Drive.
+// Fotos de la nube + las de la cola que aún no aparecen allá.
 function fotos() {
   const lista = archivos.map((a) => ({ ...a, mime: a.tipo, tipo: 'drive' }));
   const enDrive = new Set(archivos.map((a) => a.id));
@@ -96,13 +94,16 @@ function pintar() {
   const lista = fotos();
   $('#carpeta-vacia').classList.toggle('oculto', lista.length > 0);
   $('#grilla').innerHTML = lista.map((f) => {
-    const src = f.tipo === 'cola' ? f.mini : miniaturas.get(f.id);
+    // Las de la nube: miniatura directa del servidor (el navegador la guarda);
+    // si una foto no tiene miniatura, se muestra la foto.
+    const src = f.tipo === 'cola' ? f.mini : (miniaturas.get(f.id) || urlMini(f.id));
     const marca = f.tipo === 'cola' && f.estado !== 'ok'
       ? `<span class="foto-estado ${f.estado}">${f.estado === 'error' ? icono('alerta') : '<span class="giro claro"></span>'}</span>`
       : '';
     const sel = seleccion ? `<span class="foto-check ${seleccion.has(f.id) ? 'on' : ''}">${icono('check')}</span>` : '';
-    return `<button class="foto ${seleccion?.has(f.id) ? 'marcada' : ''}" data-id="${f.id}" data-tipo="${f.tipo}">
-        ${src ? `<img src="${src}" alt="" loading="lazy" decoding="async">` : `<span class="foto-vacia">${icono('imagen')}</span>`}
+    const respaldo = f.tipo === 'drive' ? ` onerror="this.onerror=null;this.src='${escapar(urlFoto(f.id))}'"` : '';
+    return `<button class="foto ${seleccion?.has(f.id) ? 'marcada' : ''}" data-id="${escapar(f.id)}" data-tipo="${f.tipo}">
+        ${src ? `<img src="${escapar(src)}" alt="" loading="lazy" decoding="async"${respaldo}>` : `<span class="foto-vacia">${icono('imagen')}</span>`}
         ${marca}${sel}
       </button>`;
   }).join('');
@@ -125,41 +126,7 @@ function pintarEstado() {
     <div class="progreso"><span style="width:${pct}%"></span></div>`;
 }
 
-// Miniaturas por lotes de 12 (una llamada a Google por lote).
-function ponerMiniatura(id, src) {
-  miniaturas.set(id, src);
-  const btn = document.querySelector(`.foto[data-id="${id}"]`);
-  const viejo = btn?.querySelector('.foto-vacia, img');
-  if (viejo) viejo.replaceWith(Object.assign(new Image(), { src, alt: '', decoding: 'async' }));
-}
-
-// Miniaturas: primero las guardadas en el celular (al instante); las que
-// falten se piden a Google en lotes de 20, tres lotes a la vez, en el
-// orden de la grilla (las de arriba primero).
-async function cargarMiniaturas(miCarga) {
-  let faltan = archivos.filter((a) => !miniaturas.has(a.id)).map((a) => a.id);
-  const guardadas = await miniaturasGuardadas(faltan);
-  if (miCarga !== cargaId) return;
-  guardadas.forEach((src, id) => ponerMiniatura(id, src));
-  faltan = faltan.filter((id) => !guardadas.has(id));
-
-  const lotes = [];
-  for (let i = 0; i < faltan.length; i += 20) lotes.push(faltan.slice(i, i + 20));
-  await enParalelo(lotes, 3, async (lote) => {
-    if (miCarga !== cargaId) return;
-    try {
-      const r = await llamar('miniaturas', { ids: lote, carpetaId: actual.id });
-      for (const [id, b64] of Object.entries(r.miniaturas)) {
-        if (!b64) continue;
-        const blob = new Blob([deBase64(b64)], { type: 'image/jpeg' });
-        guardarMiniatura(id, blob);
-        if (miCarga === cargaId) ponerMiniatura(id, URL.createObjectURL(blob));
-      }
-    } catch { /* se quedan sin miniatura */ }
-  });
-}
-
-// Cuando la cola avanza: las fotos subidas pasan a ser de Drive.
+// Cuando la cola avanza: las fotos subidas pasan a ser de la nube.
 function alCambiarCola() {
   if (!actual || $('#vista-carpeta').classList.contains('oculto')) return;
   const ids = new Set(archivos.map((a) => a.id));
@@ -168,11 +135,8 @@ function alCambiarCola() {
       archivos.push({ id: c.fileId, nombre: c.nombre, tamano: c.archivo.size });
       completas.set(c.fileId, c.url);
     }
-    // La miniatura liviana puede llegar un poco después.
-    if (c.fileId && c.mini && !miniaturas.has(c.fileId)) {
-      miniaturas.set(c.fileId, c.mini);
-      guardarMiniatura(c.fileId, c.miniBlob);   // la próxima vez sale al instante
-    }
+    // Mientras tanto se usa la miniatura hecha en el celular.
+    if (c.fileId && c.mini && !miniaturas.has(c.fileId)) miniaturas.set(c.fileId, c.mini);
   }
   pintarCabecera();
   pintar();
@@ -216,7 +180,7 @@ function actualizarSeleccion() {
 
 function alternar(id) {
   seleccion.has(id) ? seleccion.delete(id) : seleccion.add(id);
-  const b = document.querySelector(`.foto[data-id="${id}"]`);
+  const b = document.querySelector(`.foto[data-id="${CSS.escape(id)}"]`);
   if (b) {
     b.classList.toggle('marcada', seleccion.has(id));
     b.querySelector('.foto-check')?.classList.toggle('on', seleccion.has(id));
@@ -382,20 +346,18 @@ async function abrirVisor(f) {
   visorFoto = f;
   const img = $('#visor-img');
   if (!f.url && completas.has(f.id)) f.url = completas.get(f.id);
-  img.src = f.url || miniaturas.get(f.id) || '';
   $('#visor-nombre').textContent = f.nombre;
   $('#visor-estado').textContent = '';
   $('#visor').classList.remove('oculto');
-  if (f.tipo === 'drive' && !f.url) {
-    $('#visor-estado').textContent = 'Cargando en alta calidad…';
-    try {
-      const blob = await bajarUna(f.id);
-      if (visorFoto !== f) return;
-      f.blob = blob;
-      img.src = URL.createObjectURL(blob);
-      $('#visor-estado').textContent = '';
-    } catch { $('#visor-estado').textContent = 'No se pudo cargar en alta calidad'; }
-  }
+  if (f.url) { img.src = f.url; return; }
+  if (f.tipo !== 'drive') { img.src = f.mini || ''; return; }
+  // Primero la miniatura (al instante) y encima la foto completa directa.
+  img.src = miniaturas.get(f.id) || urlMini(f.id);
+  $('#visor-estado').textContent = 'Cargando en alta calidad…';
+  const completa = new Image();
+  completa.onload = () => { if (visorFoto === f) { img.src = completa.src; $('#visor-estado').textContent = ''; } };
+  completa.onerror = () => { if (visorFoto === f) $('#visor-estado').textContent = 'No se pudo cargar en alta calidad'; };
+  completa.src = urlFoto(f.id);
 }
 
 function cerrarVisor() {
@@ -438,7 +400,10 @@ export function iniciarCarpeta() {
     // Las fotos pendientes van por nombre de carpeta: se espera a que terminen.
     if (resumen(actual.nombre).pendientes) return aviso('Espera a que terminen de subir las fotos para editar la carpeta', 4000);
     pedirEditarCarpeta({ id: actual.id, nombre: actual.nombre }, (c) => {
+      // En R2 el id de la carpeta es su ruta: al editar cambia.
+      actual.id = c.id;
       actual.nombre = c.nombre;
+      history.replaceState(null, '', `#carpeta/${encodeURIComponent(c.id)}`);
       pintarCabecera();
       aviso('✅ Carpeta actualizada', 3000);
     });

@@ -1,7 +1,9 @@
-// Comunicación con el script de Google.
-// Se envía como text/plain para evitar el bloqueo CORS del navegador.
-import { SCRIPT_URL } from './config.js';
-import { obtenerPin } from './pin.js';
+// Comunicación con el servidor en Cloudflare (Worker + R2).
+// Al entrar con el PIN, el servidor entrega un "token" (válido 30 días) que
+// se guarda en el equipo y va en cada pedido. Las fotos se suben y bajan
+// tal cual (sin convertir a texto), por eso es mucho más rápido que Drive.
+import { API_URL } from './config.js';
+import { obtenerPin as obtenerToken } from './pin.js';
 
 export class ErrorPin extends Error {}
 
@@ -18,58 +20,53 @@ function revisar(resp) {
   return resp;
 }
 
-export async function llamar(accion, datos = {}, pin = obtenerPin()) {
-  if (!SCRIPT_URL) throw new Error('Falta configurar SCRIPT_URL en js/config.js');
-  const r = await fetch(SCRIPT_URL, {
+async function pedir(url, opciones) {
+  let r;
+  try { r = await fetch(url, opciones); } catch { throw new Error('Sin conexión'); }
+  let datos;
+  try { datos = await r.json(); } catch { throw new Error('Servidor respondió ' + r.status); }
+  return revisar(datos);
+}
+
+// Acciones JSON. pin: solo para entrar (acción "ping").
+export function llamar(accion, datos = {}, pin) {
+  const token = obtenerToken();
+  return pedir(`${API_URL}/api`, {
     method: 'POST',
-    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-    body: JSON.stringify({ accion, pin, ...datos }),
+    headers: { 'Content-Type': 'application/json', ...(token && pin === undefined ? { Authorization: `Bearer ${token}` } : {}) },
+    body: JSON.stringify({ accion, ...(pin !== undefined ? { pin } : {}), ...datos }),
   });
-  if (!r.ok) throw new Error('Servidor respondió ' + r.status);
-  return revisar(await r.json());
 }
 
-// Para subir fotos. OJO: no se puede medir el progreso de envío con
-// XMLHttpRequest (upload.onprogress) porque eso obliga al navegador a
-// enviar una consulta previa (OPTIONS) que Google Apps Script no responde
-// y la subida falla. Por eso se usa fetch y una barra "en curso".
-export async function llamarConProgreso(accion, datos, alProgreso) {
-  alProgreso(0.15);
-  const control = new AbortController();
-  const limite = setTimeout(() => control.abort(), 5 * 60 * 1000);
-  try {
-    if (!SCRIPT_URL) throw new Error('Falta configurar SCRIPT_URL');
-    const r = await fetch(SCRIPT_URL, {
-      method: 'POST',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ accion, pin: obtenerPin(), ...datos }),
-      signal: control.signal,
-    });
-    alProgreso(0.9);
-    if (!r.ok) throw new Error('Servidor respondió ' + r.status);
-    return revisar(await r.json());
-  } catch (err) {
-    if (err.name === 'AbortError') throw new Error('Tiempo agotado');
-    if (err instanceof TypeError) throw new Error('Sin conexión');
-    throw err;
-  } finally {
-    clearTimeout(limite);
+// Sube una foto (y su miniatura) desde la página (respaldo si no hay
+// service worker; lo normal es que suba sw.js en segundo plano).
+export async function subirFoto({ carpeta, nombre, archivo, mini }) {
+  const token = obtenerToken();
+  const r = await pedir(`${API_URL}/subir?ruta=${encodeURIComponent(carpeta)}&nombre=${encodeURIComponent(nombre)}`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': archivo.type || 'image/jpeg' },
+    body: archivo,
+  });
+  if (mini && !r.repetida) {
+    try {
+      await pedir(`${API_URL}/mini?id=${encodeURIComponent(r.id)}`, { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: mini });
+    } catch { /* sin miniatura se muestra la foto */ }
   }
+  return r;
 }
 
-// Convierte un archivo a base64 (sin el prefijo "data:...").
-export function aBase64(archivo) {
-  return new Promise((resolve, reject) => {
-    const lector = new FileReader();
-    lector.onload = () => resolve(String(lector.result).split(',')[1]);
-    lector.onerror = () => reject(new Error('No se pudo leer la foto'));
-    lector.readAsDataURL(archivo);
-  });
-}
+// Direcciones para ver una foto o su miniatura (con el token).
+export const urlFoto = (id, descargar = false) =>
+  `${API_URL}/foto?id=${encodeURIComponent(id)}&t=${encodeURIComponent(obtenerToken())}${descargar ? '&descargar=1' : ''}`;
+export const urlMini = (id) => `${API_URL}/mini?id=${encodeURIComponent(id)}&t=${encodeURIComponent(obtenerToken())}`;
 
-export function deBase64(b64) {
-  const bin = atob(b64);
-  const bytes = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-  return bytes;
+export async function bajarFoto(id) {
+  let r;
+  try { r = await fetch(urlFoto(id)); } catch { throw new Error('Sin conexión'); }
+  if (!r.ok || (r.headers.get('Content-Type') || '').includes('json')) {
+    let msg = 'No se pudo descargar';
+    try { msg = (await r.json()).error || msg; } catch { }
+    throw new Error(msg);
+  }
+  return r.blob();
 }

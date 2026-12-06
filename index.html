@@ -8,7 +8,7 @@
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icons/icono.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
-  <link rel="stylesheet" href="css/estilos.css?v=15">
+  <link rel="stylesheet" href="css/estilos.css?v=16">
 </head>
 <body>
   <p id="aviso-escritorio" class="aviso-escritorio oculto">
@@ -20,7 +20,7 @@
     <div class="pin-marca">
       <img class="logo" src="icons/icono.svg" alt="" width="84" height="84">
       <h1>Fotos Mantenimiento</h1>
-      <p>Fotos de trabajo organizadas en tu Google Drive</p>
+      <p>Fotos de trabajo organizadas por periodo y sector</p>
     </div>
     <form id="form-pin" class="pin-tarjeta">
       <label for="pin">PIN de acceso</label>
@@ -37,7 +37,7 @@
     <header class="barra">
       <div class="barra-titulo">
         <h1>Carpetas</h1>
-        <p>Google Drive · Fotos Mantenimiento</p>
+        <p>Cloudflare R2 · Fotos Mantenimiento</p>
       </div>
       <button id="btn-recargar" class="btn-icono" aria-label="Actualizar"><i data-ico="recargar"></i></button>
     </header>
@@ -113,7 +113,7 @@
       </form>
       <div class="tarjeta">
         <div class="tarjeta-cab"><i data-ico="imagen"></i><h2>Calidad de las fotos</h2></div>
-        <p class="ayuda">Comprimidas (~1 MB) suben unas 4 veces más rápido y ocupan menos en Drive; se ven bien para las órdenes. En la cámara, el botón <b>HD</b> toma fotos en calidad original cuando lo necesites.</p>
+        <p class="ayuda">Comprimidas (~1 MB) suben unas 4 veces más rápido y ocupan menos espacio; se ven bien para las órdenes. En la cámara, el botón <b>HD</b> toma fotos en calidad original cuando lo necesites.</p>
         <div id="opciones-calidad" class="opciones">
           <label class="opcion"><input type="radio" name="calidad" value="comprimida"><span><b>Comprimidas</b><small>Recomendado · ~1 MB por foto</small></span></label>
           <label class="opcion"><input type="radio" name="calidad" value="original"><span><b>Originales</b><small>Tal como salen de la cámara · ~4 MB</small></span></label>
@@ -139,7 +139,7 @@
         <p class="ayuda">Si estás en un PC ajeno, cierra sesión al terminar.</p>
         <button id="btn-salir" class="btn btn-peligro btn-bloque">Cerrar sesión</button>
       </div>
-      <p class="pie-app">Fotos Mantenimiento · Jhon Faver Mendoza Javela<br><span id="version-script">Script de Google: …</span></p>
+      <p class="pie-app">Fotos Mantenimiento · Jhon Faver Mendoza Javela<br><span id="version-script">Servidor: …</span></p>
     </div>
   </section>
 
@@ -255,6 +255,6 @@
   <div id="aviso" class="aviso oculto"></div>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" defer></script>
-  <script type="module" src="js/app.js?v=15"></script>
+  <script type="module" src="js/app.js?v=16"></script>
 </body>
 </html>

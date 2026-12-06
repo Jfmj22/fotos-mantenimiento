@@ -1,5 +1,7 @@
-// URL de tu script de Google (la "aplicación web" que implementas en
-// Apps Script). Ver docs/instalacion.md, paso 3.
+// Dirección del servidor en Cloudflare (Worker + R2). Ver worker/README.md
+export const API_URL = 'https://fotos-mantenimiento.jfmj.workers.dev';
+
+// Script de Google de antes (solo para la migración de Drive a R2).
 export const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzFO6sGiXawOmjYVEdlPpIpHGDLsEYHtqiYF7-qxsvJeaWJkCpguK6nV8hD7HfvpxAGmA/exec';
 
 // Fotos que se suben al mismo tiempo.

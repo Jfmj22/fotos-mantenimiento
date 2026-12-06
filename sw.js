@@ -2,12 +2,12 @@
 // Siempre intenta primero la red SIN la caché HTTP del navegador (así no
 // se mezclan archivos viejos y nuevos) y si no hay conexión usa la copia
 // guardada. Las llamadas a Google no pasan por aquí.
-const CACHE = 'fotos-mtto-v21';
+const CACHE = 'fotos-mtto-v22';
 const ARCHIVOS = [
   './', 'index.html', 'css/estilos.css', 'manifest.json', 'icons/icon-192.png', 'icons/icono.svg',
   'js/app.js', 'js/api.js', 'js/config.js', 'js/pin.js', 'js/util.js', 'js/iconos.js',
   'js/cola.js', 'js/carpetas.js', 'js/carpeta.js', 'js/companero.js', 'js/compartidos.js',
-  'js/camara.js', 'js/descargar.js', 'js/periodos.js', 'js/ajustes.js', 'js/db.js', 'js/miniaturas.js', 'js/compresion.js',
+  'js/camara.js', 'js/descargar.js', 'js/periodos.js', 'js/ajustes.js', 'js/db.js', 'js/compresion.js',
 ];
 
 self.addEventListener('install', (e) => {
@@ -61,7 +61,7 @@ self.addEventListener('fetch', (e) => {
 /* =====================================================================
    SUBIDA DE FOTOS EN SEGUNDO PLANO
    La app guarda cada foto en IndexedDB ("fotos-mtto" / "pendientes") y
-   avisa aquí. Este trabajador las sube a Google sin bloquear la pantalla,
+   avisa aquí. Este trabajador las sube a Cloudflare sin bloquear la pantalla,
    sigue un rato aunque se minimice la app y, con Background Sync, Chrome
    lo despierta cuando hay internet aunque la app esté cerrada.
    ===================================================================== */
@@ -94,12 +94,15 @@ const leerTodos = () => bd('readonly', (t) => t.getAll());
 const borrarRegistro = (k) => bd('readwrite', (t) => t.delete(k));
 const guardarRegistro = (r) => bd('readwrite', (t) => t.put(r));
 
-// Base64 por pedazos (btoa no aguanta cadenas gigantes de una vez).
-async function aBase64(blob) {
-  const bytes = new Uint8Array(await blob.arrayBuffer());
-  let s = '';
-  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
-  return btoa(s);
+// Miniatura de ~360 px (para la grilla), hecha aquí mismo en segundo plano.
+async function hacerMini(blob) {
+  try {
+    const bmp = await createImageBitmap(blob, { resizeWidth: 360, resizeQuality: 'medium' });
+    const lienzo = new OffscreenCanvas(bmp.width, bmp.height);
+    lienzo.getContext('2d').drawImage(bmp, 0, 0);
+    bmp.close && bmp.close();
+    return await lienzo.convertToBlob({ type: 'image/jpeg', quality: 0.72 });
+  } catch (e) { return null; }
 }
 
 async function avisarApp(msg) {
@@ -109,29 +112,37 @@ async function avisarApp(msg) {
 
 const pausa = (ms) => new Promise((r) => setTimeout(r, ms));
 
+// Sube una foto al servidor de Cloudflare: la foto va tal cual (sin
+// convertir a texto) y luego su miniatura.
 async function subirRegistro(r, ajustes) {
+  const base = (ajustes && ajustes.url) || r.url;
+  const token = (ajustes && ajustes.pin) || r.pin;
   for (let intento = 1; intento <= REINTENTOS; intento++) {
     try {
       avisarApp({ tipo: 'subida', clave: r.clave, estado: 'subiendo' });
-      const datos = await aBase64(r.archivo);
-      const resp = await fetch((ajustes && ajustes.url) || r.url, {
+      const resp = await fetch(`${base}/subir?ruta=${encodeURIComponent(r.carpeta)}&nombre=${encodeURIComponent(r.nombre)}`, {
         method: 'POST',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({
-          accion: 'subir', pin: (ajustes && ajustes.pin) || r.pin,
-          carpeta: r.carpeta, nombre: r.nombre, tipo: r.tipo || 'image/jpeg', tamano: r.archivo.size, datos,
-        }),
+        headers: { Authorization: 'Bearer ' + token, 'Content-Type': r.tipo || 'image/jpeg' },
+        body: r.archivo,
       });
       const j = await resp.json();
       if (!j.ok) throw new Error(j.error || 'Error del servidor');
+      if (!j.repetida) {
+        const mini = await hacerMini(r.archivo);
+        if (mini) {
+          try {
+            await fetch(`${base}/mini?id=${encodeURIComponent(j.id)}`, { method: 'POST', headers: { Authorization: 'Bearer ' + token }, body: mini });
+          } catch (e) { /* sin miniatura se muestra la foto */ }
+        }
+      }
       await borrarRegistro(r.clave);
       avisarApp({ tipo: 'subida', clave: r.clave, estado: 'ok', fileId: j.id });
       return;
     } catch (err) {
       const msg = String((err && err.message) || err);
-      if (/PIN incorrecto|Demasiados intentos/.test(msg) || intento === REINTENTOS) {
+      if (/PIN incorrecto|Demasiados intentos|No se puede subir/.test(msg) || intento === REINTENTOS) {
         r.estado = 'error';
-        r.error = /Failed to fetch|NetworkError|Load failed/.test(msg) ? 'Sin conexión' : msg;
+        r.error = /Failed to fetch|NetworkError|Load failed|JSON/.test(msg) ? 'Sin conexión' : msg;
         await guardarRegistro(r);
         avisarApp({ tipo: 'subida', clave: r.clave, estado: 'error', error: r.error });
         return;

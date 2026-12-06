@@ -3,8 +3,8 @@
 // subida sigue aunque se minimice la app; si Android la cierra, Chrome la
 // retoma con "Background Sync" cuando hay internet.
 // Si no hay service worker (raro), se sube desde la página como respaldo.
-import { llamarConProgreso, aBase64 } from './api.js';
-import { SCRIPT_URL, SUBIDAS_SIMULTANEAS, REINTENTOS } from './config.js';
+import { subirFoto } from './api.js';
+import { API_URL, SUBIDAS_SIMULTANEAS, REINTENTOS } from './config.js';
 import { enParalelo } from './util.js';
 import { obtenerPin } from './pin.js';
 import { guardarPendiente, borrarPendiente, leerPendientes, guardarAjustesSubida } from './db.js';
@@ -126,7 +126,7 @@ async function preparar() {
     }
     await guardarPendiente({
       clave: c.clave, carpeta: c.carpeta, nombre: c.nombre, tipo: c.archivo.type, archivo: c.archivo,
-      estado: 'espera', pin: obtenerPin(), url: SCRIPT_URL, creado: Date.now(),
+      estado: 'espera', pin: obtenerPin(), url: API_URL, creado: Date.now(),
     });
     c.listo = true;
     pedirSubida();
@@ -159,7 +159,7 @@ function trabajador() {
 async function pedirSubida() {
   const sw = trabajador();
   if (!sw) return procesarAqui();
-  await guardarAjustesSubida(obtenerPin(), SCRIPT_URL);
+  await guardarAjustesSubida(obtenerPin(), API_URL);
   sw.postMessage({ tipo: 'procesar' });
   // Si Android cierra la app, Chrome despierta al trabajador cuando haya internet.
   try { await (await navigator.serviceWorker.ready).sync?.register('subir-fotos'); } catch { /* sin Background Sync */ }
@@ -209,10 +209,7 @@ async function subirUna(c) {
     try {
       c.estado = 'subiendo'; c.error = '';
       avisar();
-      const datos = await aBase64(c.archivo);
-      const r = await llamarConProgreso('subir', {
-        carpeta: c.carpeta, nombre: c.nombre, tipo: c.archivo.type || 'image/jpeg', tamano: c.archivo.size, datos,
-      }, () => {});
+      const r = await subirFoto({ carpeta: c.carpeta, nombre: c.nombre, archivo: c.archivo, mini: c.miniBlob });
       c.estado = 'ok'; c.fileId = r.id;
       borrarPendiente(c.clave);
       avisar();
