@@ -7,7 +7,17 @@ export const PAPELERA = 'Papelera';
 export const COMPANEROS = 'Subidas de compañeros';
 export const MARCA = '.carpeta';
 export const ES_PERIODO = /^\d{4}-\d{2} · /;
-const INTERNOS = ['__mini/', '__ajustes.json'];
+const INTERNOS = ['__mini/', '__ajustes.json', '__subidas.json'];
+
+// Carpetas cuyas órdenes ya se subieron a la plataforma (el "chulito").
+// Se guarda como lista de rutas en "__subidas.json".
+export async function leerSubidas(env) {
+  const o = await env.FOTOS.get('__subidas.json');
+  try { return o ? await o.json() : []; } catch { return []; }
+}
+export async function guardarSubidas(env, lista) {
+  await env.FOTOS.put('__subidas.json', JSON.stringify(lista), { httpMetadata: { contentType: 'application/json' } });
+}
 
 export function limpiarNombre(s) {
   return String(s || '').replace(/[\\/:*?"<>|]/g, '-').replace(/\s+/g, ' ').trim().slice(0, 120);

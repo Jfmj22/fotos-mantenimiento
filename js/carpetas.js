@@ -119,18 +119,19 @@ function pintarPeriodos() {
 
 /* ---------- Lista ---------- */
 
-function filaCarpeta(c, conPeriodo = false) {
+function filaCarpeta(c, conPeriodo = false, elegir = false) {
   const { titulo, fecha } = partirNombre(c.nombre);
   let sub = conPeriodo && c.periodo ? `${fecha} · ${infoPeriodo(c.periodo).tipo}` : (fecha || c.nombre);
   if (c.periodo === PAPELERA) {
     const origen = c.nombre.split('/').slice(1, -1)[0];
     sub = [fecha, origen ? `de ${infoPeriodo(origen).mes} · ${infoPeriodo(origen).tipo}` : ''].filter(Boolean).join(' · ');
   }
-  return `<li><button class="fila-carpeta" data-id="${escapar(c.id)}">
+  // El chulito (órdenes ya subidas a la plataforma) no va en la papelera ni al elegir carpeta.
+  return `<li class="${c.subida ? 'subida' : ''}"><button class="fila-carpeta" data-id="${escapar(c.id)}">
       <span class="fila-ico">${icono('carpeta')}</span>
-      <span class="fila-texto"><b>${escapar(titulo)}</b><small>${escapar(sub)}</small></span>
+      <span class="fila-texto"><b>${escapar(titulo)}</b><small>${escapar(sub)}${c.subida ? ' · órdenes subidas' : ''}</small></span>
       ${icono('flecha', 'fila-flecha')}
-    </button></li>`;
+    </button>${c.periodo === PAPELERA || elegir ? '' : `<button class="chulo ${c.subida ? 'marcado' : ''}" data-chulo="${escapar(c.id)}" role="checkbox" aria-checked="${!!c.subida}" aria-label="Órdenes subidas a la plataforma" title="Marcar cuando ya subiste las órdenes">${icono('check')}</button>`}</li>`;
 }
 
 function pintarLista() {
@@ -176,6 +177,24 @@ export async function mostrarCarpetas(forzar = false) {
     if (sinConexion) aviso('Sin internet: se muestran las últimas carpetas guardadas', 5000);
   } catch (err) {
     cont.innerHTML = `<li class="vacio error">${icono('alerta')}<p>${escapar(err.message)}</p></li>`;
+  }
+}
+
+// Chulito: ya subí las órdenes de esta carpeta a la plataforma. Se guarda en
+// el servidor (igual en celular y PC); se ve al instante y vuelve atrás si falla.
+async function alternarSubida(id) {
+  const c = buscarCarpeta(id);
+  if (!c) return;
+  const nuevo = !c.subida;
+  c.subida = nuevo;
+  pintarLista();
+  try {
+    await llamar('marcarSubida', { carpetaId: id, subida: nuevo });
+    guardarLista();
+  } catch (err) {
+    c.subida = !nuevo;
+    pintarLista();
+    aviso(err.message === 'Sin conexión' ? 'Sin internet: no se pudo guardar el chulito' : err.message, 4000);
   }
 }
 
@@ -295,7 +314,7 @@ export function elegirCarpeta(titulo) {
       // Primero las del periodo actual, luego las demás.
       const vivas = cs.filter((c) => c.periodo !== PAPELERA);
       const orden = [...vivas.filter((c) => c.periodo === periodoActual()), ...vivas.filter((c) => c.periodo !== periodoActual())];
-      lista.innerHTML = orden.slice(0, 40).map((c) => filaCarpeta(c, true)).join('') || '<li class="ayuda">Aún no hay carpetas.</li>';
+      lista.innerHTML = orden.slice(0, 40).map((c) => filaCarpeta(c, true, true)).join('') || '<li class="ayuda">Aún no hay carpetas.</li>';
     } catch (err) {
       lista.innerHTML = `<li class="vacio error">${escapar(err.message)}</li>`;
     }
@@ -318,6 +337,8 @@ export function iniciarCarpetas(abrir) {
     if (e.target.closest('#btn-zip-periodo')) descargarPeriodo();
   });
   $('#lista-carpetas').addEventListener('click', (e) => {
+    const ch = e.target.closest('.chulo');
+    if (ch) return alternarSubida(ch.dataset.chulo);
     const b = e.target.closest('.fila-carpeta');
     if (b) abrir(b.dataset.id);
   });

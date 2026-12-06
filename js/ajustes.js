@@ -4,7 +4,7 @@ import { llamar } from './api.js';
 import { API_URL } from './config.js';
 
 // Versión del script que debe tener la app (sube cuando cambia Codigo.gs).
-export const VERSION_SCRIPT = 9;
+export const VERSION_SCRIPT = 10;
 import { $, escapar } from './util.js';
 import { icono } from './iconos.js';
 import { usarEquipos, equiposActuales } from './periodos.js';

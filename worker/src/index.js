@@ -10,7 +10,7 @@ import { acciones, SOLO_COMPANEROS } from './acciones.js';
 import { rolDe, verificarToken } from './auth.js';
 import { COMPANEROS, PAPELERA, limpiarRuta, limpiarNombre, mini, nombreDe } from './r2.js';
 
-const VERSION = 9;
+const VERSION = 10;
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',

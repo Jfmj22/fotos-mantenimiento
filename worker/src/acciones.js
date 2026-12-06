@@ -2,7 +2,7 @@
 // script de Google, para que la app cambie lo mínimo.
 import {
   PAPELERA, COMPANEROS, ES_PERIODO, MARCA, limpiarNombre, limpiarRuta, nombreDe, carpetaDe,
-  subcarpetas, objetos, existeCarpeta, crearCarpeta, mover, quitarSiVacia, mini,
+  subcarpetas, objetos, existeCarpeta, crearCarpeta, mover, quitarSiVacia, mini, leerSubidas, guardarSubidas,
 } from './r2.js';
 import { leerAjustes, guardarAjustes, crearToken, verificarPin, validarPinNuevo } from './auth.js';
 
@@ -43,6 +43,8 @@ export const acciones = {
         carpetas.push({ id: p, nombre: p, periodo: '', fecha: 0 });
       }
     }
+    const subidas = new Set(await leerSubidas(env));
+    carpetas.forEach((c) => { if (subidas.has(c.id)) c.subida = true; });
     carpetas.sort((a, b) => nombreDe(b.nombre).localeCompare(nombreDe(a.nombre)));
     periodos.sort((a, b) => b.nombre.localeCompare(a.nombre));
     return { periodos, carpetas };
@@ -71,8 +73,19 @@ export const acciones = {
     if (!pendientes) {
       await env.FOTOS.delete(`${origen}/${MARCA}`);
       await crearCarpeta(env, destino);
+      const subidas = await leerSubidas(env);
+      if (subidas.includes(origen)) await guardarSubidas(env, [...subidas.filter((r) => r !== origen), destino]);
     }
     return { id: destino, nombre: destino, pendientes };
+  },
+
+  // El chulito de "ya subí las órdenes de esta carpeta a la plataforma".
+  async marcarSubida(env, req) {
+    const ruta = limpiarRuta(req.carpetaId);
+    const lista = (await leerSubidas(env)).filter((r) => r !== ruta);
+    if (req.subida) lista.push(ruta);
+    await guardarSubidas(env, lista);
+    return { id: ruta, subida: !!req.subida };
   },
 
   async archivos(env, req) {
