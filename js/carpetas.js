@@ -137,6 +137,7 @@ function filaCarpeta(c, conPeriodo = false, elegir = false) {
 function pintarLista() {
   const cont = $('#lista-carpetas');
   pintarPeriodos();
+  pintarOrden();
   $('#btn-nueva').classList.toggle('oculto', periodoSel === PAPELERA);
   if (!datos) return;
   const f = $('#buscar').value.trim().toLowerCase();
@@ -160,9 +161,16 @@ function fechaDe(c) {
   const m = /^(\d{4}-\d{2}-\d{2})/.exec(c.nombre.split('/').pop());
   return m ? m[1] : '9999';
 }
+// Sentido del orden por fecha de mantenimiento; se recuerda en el aparato.
+const CLAVE_ORDEN = 'fm_orden_fecha';
+let descendente = localStorage.getItem(CLAVE_ORDEN) === 'desc';
 function ordenCronologico(lista) {
-  return [...lista].sort((a, b) => fechaDe(a).localeCompare(fechaDe(b))
+  const r = [...lista].sort((a, b) => fechaDe(a).localeCompare(fechaDe(b))
     || a.nombre.split('/').pop().localeCompare(b.nombre.split('/').pop(), 'es', { numeric: true }));
+  return descendente ? r.reverse() : r;
+}
+function pintarOrden() {
+  $('#btn-orden').textContent = descendente ? '↓ Fecha: más recientes primero' : '↑ Fecha: más antiguas primero';
 }
 
 export async function mostrarCarpetas(forzar = false) {
@@ -328,6 +336,11 @@ export function elegirCarpeta(titulo) {
 
 export function iniciarCarpetas(abrir) {
   $('#buscar').addEventListener('input', pintarLista);
+  $('#btn-orden').addEventListener('click', () => {
+    descendente = !descendente;
+    try { localStorage.setItem(CLAVE_ORDEN, descendente ? 'desc' : 'asc'); } catch { }
+    pintarLista();
+  });
   $('#btn-recargar').addEventListener('click', () => mostrarCarpetas(true));
   $('#periodos').addEventListener('click', (e) => {
     const b = e.target.closest('.periodo-chip');

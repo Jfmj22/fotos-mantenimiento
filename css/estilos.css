@@ -488,3 +488,8 @@ body.en-papelera #vista-carpeta .barra { background: linear-gradient(135deg, #5b
 
 .chulo-barra { color: var(--texto-3); }
 .chulo-barra.marcado { background: #1f9d55; color: #fff; }
+
+.btn-orden {
+  display: block; margin: 0 0 12px auto; padding: 8px 14px; border: 1px solid var(--borde);
+  border-radius: 999px; background: var(--blanco); color: var(--texto-2); font: inherit; font-size: .88rem; cursor: pointer;
+}
