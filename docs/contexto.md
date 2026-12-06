@@ -2,6 +2,51 @@
 
 > Leer este archivo al empezar un chat nuevo. Actualizarlo en cada cambio.
 
+## ▶ ESTADO ACTUAL Y CÓMO SEGUIR (actualizado 2026-12-05, noche)
+
+### Dónde está cada cosa
+- **`main`** = la app que el usuario usa hoy (GitHub Pages → `https://jfmj22.github.io/fotos-mantenimiento/`), con **Google Drive + Apps Script**. Funciona.
+- **Rama `r2-migracion`** = el paso a **Cloudflare R2**, **a medio terminar y SIN probar en navegador**. No unir a `main` hasta probarlo.
+
+### Migración a Cloudflare R2 (en curso)
+**Por qué:** con Drive todo pasa por Apps Script (fotos en base64 +33 %, arranque lento del script, miniaturas y descargas una por una). R2 + Worker = subida/descarga binaria directa y miniaturas por URL (caché del navegador). El usuario activó R2 en su cuenta de Cloudflare (la de AromaVela) con tarjeta, **solo plan gratis** (10 GB). Llegó un cargo de ~352 COP: es la verificación de la tarjeta (se reversa), no un cobro de R2.
+
+**Ya hecho (en Cloudflare, en vivo):**
+- Bucket R2 **`fotos-mantenimiento`** (vacío).
+- Worker **`fotos-mantenimiento`** publicado en **`https://fotos-mantenimiento.jfmj.workers.dev`** (versión 9), binding `FOTOS` → bucket, variable `DIAS_PAPELERA=30`, secreto `SECRETO` (aleatorio, para firmar tokens), cron diario `0 8 * * *` (3 a. m. Colombia) que vacía la papelera.
+- ⚠️ **El Worker arranca con PIN `1234`** (no tiene datos todavía). Al migrar se importan el PIN y ajustes reales con la acción `importarAjustes` (solo funciona una vez).
+
+**Ya hecho (código en la rama `r2-migracion`):**
+- `worker/` (wrangler.jsonc, `src/index.js`, `auth.js`, `r2.js`, `acciones.js`). Mismas acciones JSON que el script de Google (`POST /api {accion}`) + `POST /subir?ruta&nombre` (foto binaria), `POST /mini?id`, `GET /foto?id&t`, `GET /mini?id&t`. Login con PIN → **token firmado de 30 días** (cambia la "versión" al cambiar PIN → tokens viejos dejan de servir). Claves en R2: `Periodo/Carpeta/foto.jpg`, miniatura `__mini/<clave>`, carpeta vacía `<ruta>/.carpeta`, ajustes `__ajustes.json`. Papelera = prefijo `Papelera/<ruta original>` con `customMetadata.borrado`. Editar carpeta mueve por tandas de 120 (`pendientes:true` → la app repite con `continuar:true`). El **id de una carpeta es su ruta** (la app la codifica en el hash `#carpeta/<encodeURIComponent(ruta)>`).
+- `pruebas/probar-worker.mjs`: 37 pruebas del Worker con `wrangler dev` → **todas pasaron**.
+- App adaptada: `js/config.js` (`API_URL`), `js/api.js` (token, `subirFoto`, `urlFoto`, `urlMini`, `bajarFoto`), `js/pin.js` (guarda el token, no el PIN), `sw.js` (subida binaria + miniatura hecha en el SW con OffscreenCanvas), `js/cola.js`, `js/carpeta.js` (miniaturas por URL con respaldo a la foto; visor carga la foto directa), `js/descargar.js` (binario), `js/carpetas.js` (bucle de editar), `js/app.js` (hash codificado, guarda token), `js/ajustes.js` (versión del servidor = 9). Se quitó `js/miniaturas.js`.
+
+**Falta (en este orden):**
+1. **Probar la app completa** contra `wrangler dev` (la prueba de navegador quedó interrumpida): login con token, crear carpeta, galería y cámara (subida por SW), miniaturas, visor, compartir, eliminar + Deshacer, papelera/restaurar, editar carpeta (cambia el id/ruta), mover, compañeros, ZIP en PC, omitir repetidas.
+2. **Migración Drive → R2**: función nueva en `apps-script/Codigo.gs` (p. ej. `migrarAR2()`) que recorra `Fotos Mantenimiento` (periodos, carpetas, compañeros; la papelera se puede omitir), suba cada foto con `UrlFetchApp` a `/subir` (binario, `Authorization: Bearer <token>`) y su miniatura (`getThumbnail`) a `/mini`; por lotes que quepan en 6 min, guardando el avance en Script Properties, para ejecutarla varias veces hasta que diga "Terminado". Antes: `importarAjustes` con el PIN real, PIN de compañeros y `CONFIG`. El usuario decidió **pasar las fotos de Drive a R2**.
+3. Unir `r2-migracion` a `main` (con permiso del usuario) y avisarle qué probar.
+4. Después: **archivo automático en el PC de Cajamarca** (rclone + Programador de tareas de Windows): fotos con más de 10 días bajan a una carpeta local con la misma estructura y se borran de R2. Con R2 se usan las llaves S3 de R2 (crear token de API de R2 en el panel).
+
+### Para probar el Worker en local
+```
+cd worker && npx wrangler dev --port 8787        # necesita worker/.dev.vars con SECRETO=algo (no se sube)
+node pruebas/probar-worker.mjs                     # en otra terminal
+```
+Para publicar cambios del Worker: `npx wrangler deploy` desde `worker/` (o por la API de Cloudflare). El secreto `SECRETO` ya está en Cloudflare: no cambiarlo (invalidaría todas las sesiones).
+
+### Otros pendientes abiertos
+- **Script de Google v8** (papelera): el usuario reportó "No se pudieron eliminar 7" y no se confirmó la causa (probablemente el script aún no estaba en v8). En `main` ya está el diagnóstico (el aviso muestra el error real y Ajustes muestra la versión). Con R2 esto queda reemplazado.
+- Automatizar el script de Google con clasp → deja de ser necesario si se termina R2.
+- Avance por equipos y lista fija de sectores: cuando el usuario pase las listas.
+- Versión nativa Android con IP local: solo si la sigue necesitando.
+
+### Forma de trabajo con el usuario
+- Responder siempre en español, claro y corto (lee desde el celular).
+- **Pedir permiso antes de subir a GitHub** (push), publicar o cambiar configuraciones; juntar varios cambios por subida.
+- **No probar/simular en navegador salvo que él lo pida**: hacer el cambio, decirle qué probar; él prueba. Avisar antes de tareas que gasten mucho uso y proponer la forma más barata.
+- Actualizar este `docs/contexto.md` en el mismo cambio. Al cerrar el día, dejar aquí decisiones, opciones descartadas y pendientes.
+- Antes de subir cambios del script de Google: `node pruebas/probar-script.js`.
+
 ## Qué es
 App web (PWA) de Jhon Faver Mendoza Javela para reemplazar WhatsApp al pasar las fotos de mantenimiento (SOS, CCTV, DAI…) del celular al PC y subir las órdenes de trabajo. Las fotos quedan en su Google Drive, carpeta **Fotos Mantenimiento**, y **se guardan siempre**.
 
@@ -64,7 +109,8 @@ App web (PWA) de Jhon Faver Mendoza Javela para reemplazar WhatsApp al pasar las
 `ping` (devuelve rol), `subir` (devuelve id) (no duplica: si existe el mismo nombre y tamaño, la omite), `carpetas` (devuelve `periodos` y `carpetas` con `periodo`), `crearCarpeta` (acepta ruta `Periodo/Carpeta`), `editarCarpeta` ({carpetaId, nombre, periodo}: renombra y mueve de periodo; no deja nombres repetidos), `archivos`, `miniatura`, `miniaturas` ({ids, carpetaId}, hasta 40; v6: rápido con Drive API `thumbnailLink` + `UrlFetchApp.fetchAll` en paralelo, respaldo `getThumbnail`; necesita el permiso "conectarse a un servicio externo"), `descargar`, `cambiarPin`, `pinCompaneros` (vacío = desactivar), `moverArchivos` ({ids, destino: ruta}), `eliminarArchivos` ({ids, carpetaId} → mueve a `Papelera/<ruta original>` con la fecha en la descripción; sin carpetaId va a la papelera de Drive), `restaurarArchivos` ({ids, carpetaId de la papelera} → vuelve a la carpeta original, la crea si no existe), `eliminarDefinitivo` ({ids, carpetaId} → papelera de Drive), `leerConfig`, `guardarConfig`. Con PIN de compañeros solo `ping`, `subir` (forzado a "Subidas de compañeros") y `leerConfig`.
 
 ## Decisiones
-- Almacenamiento: Google Drive (descartados Cloudflare R2 y Supabase).
+- Almacenamiento: empezó en Google Drive (15 GB gratis, sin tarjeta). Supabase descartado (1 GB). **Se decidió pasar a Cloudflare R2** (más rápido; 10 GB gratis; exige tarjeta, el usuario la puso). Sin tarjeta, Cloudflare solo ofrece KV (1 GB, 1.000 escrituras/día) o D1 (5 GB, filas de 2 MB): descartados.
+- Fotos **comprimidas por defecto** (~1 MB) + botón **HD**; con eso 10 GB rinden ~50 días de trabajo, y el archivo automático al PC de Cajamarca (>10 días) libera espacio.
 - Nombre de carpeta: texto libre + fecha automática.
 - Acceso por IP local: **no** es posible desde una PWA. Por ahora se usa la app LocalSend ("Compartir por enlace"). **Más adelante**, si la app funciona bien, se hará una versión nativa Android con servidor local.
 - Las fotos de cámara llamadas `image.jpg` se renombran a `foto_HHMMSS_xxxx.jpg`.
@@ -88,6 +134,7 @@ App web (PWA) de Jhon Faver Mendoza Javela para reemplazar WhatsApp al pasar las
 - [ ] Versión nativa Android con acceso por IP local.
 
 ## Historial
+- 2026-12-05 (noche) — **Inicio de la migración a Cloudflare R2**: bucket y Worker publicados; código en la rama `r2-migracion` (ver arriba). `main` sigue con Drive.
 - 2026-12-05 — Diagnóstico: los avisos de eliminar/restaurar muestran el error real del script, y Ajustes muestra la versión del script conectado (`VERSION_SCRIPT` en `js/ajustes.js`, subirla cuando cambie `Codigo.gs`). Caso: "No se pudieron eliminar 7" en el celular.
 - 2026-12-05 — El chip Papelera se muestra siempre (antes solo si tenía fotos).
 - 2026-12-05 — **No repetir fotos**: al escoger de la galería o compartir, se omiten las que ya están en esa carpeta (por nombre, también con la extensión .jpg de las comprimidas) y se avisa "Subiendo N · M ya estaban". Además el script ya omitía misma foto (nombre + tamaño). Caso real: de 88 fotos llegaron 79.
