@@ -16,6 +16,7 @@ const miniaturas = new Map(); // id → miniatura local (fotos subidas en esta s
 const completas = new Map();  // id → foto completa local (las subidas en esta sesión)
 let seleccion = null;       // Set de ids cuando está en modo selección
 let cargaId = 0;
+let sinRed = false;         // true si no se pudo leer la carpeta (sin internet)
 
 /* ---------- Abrir ---------- */
 
@@ -26,6 +27,7 @@ export async function abrirCarpeta(id) {
   if (!c) { try { await obtenerCarpetas(); c = buscarCarpeta(id); } catch { } }
   actual = { id, nombre: c?.nombre || '' };
   archivos = [];
+  sinRed = false;
   pintarCabecera();
   $('#grilla').innerHTML = '<div class="cargando"><span class="giro"></span> Cargando fotos…</div>';
   $('#carpeta-vacia').classList.add('oculto');
@@ -38,6 +40,13 @@ export async function abrirCarpeta(id) {
     pintar();
   } catch (err) {
     if (miCarga !== cargaId) return;
+    if (err.message === 'Sin conexión' && actual.nombre) {
+      // Sin internet no se ven las fotos de la nube, pero se puede subir.
+      sinRed = true;
+      pintarCabecera();
+      pintar();
+      return aviso('Sin internet: puedes subir fotos, se envían solas al volver la señal', 5000);
+    }
     $('#grilla').innerHTML = `<div class="vacio error">${icono('alerta')}<p>${escapar(err.message)}</p></div>`;
   }
 }
@@ -92,7 +101,12 @@ function fotos() {
 function pintar() {
   if (!actual) return;
   const lista = fotos();
-  $('#carpeta-vacia').classList.toggle('oculto', lista.length > 0);
+  $('#carpeta-vacia').classList.toggle('oculto', lista.length > 0 || sinRed);
+  if (sinRed && !lista.length) {
+    $('#grilla').innerHTML = `<div class="vacio">${icono('alerta')}<p><b>Sin internet</b><br>No se pueden ver las fotos de esta carpeta, pero puedes tomar o escoger fotos: se suben solas cuando vuelva la señal.</p></div>`;
+    pintarEstado();
+    return;
+  }
   $('#grilla').innerHTML = lista.map((f) => {
     // Las de la nube: miniatura directa del servidor (el navegador la guarda);
     // si una foto no tiene miniatura, se muestra la foto.
@@ -120,7 +134,9 @@ function pintarEstado() {
   el.innerHTML = `
     <div class="estado-fila">
       ${r.pendientes ? '<span class="giro"></span>' : icono('alerta')}
-      <span>${r.pendientes ? `Subiendo ${r.ok} de ${r.total}…` : `${r.error} fotos no se subieron`}</span>
+      <span>${r.pendientes ? `Subiendo ${r.ok} de ${r.total}…`
+        : r.sinRed === r.error ? `Sin internet: ${r.error} ${r.error === 1 ? 'foto espera' : 'fotos esperan'} señal para subirse`
+        : `${r.error} fotos no se subieron`}</span>
       ${r.error && !r.pendientes ? '<button id="btn-reintentar" class="btn-texto">Reintentar</button>' : ''}
     </div>
     <div class="progreso"><span style="width:${pct}%"></span></div>`;

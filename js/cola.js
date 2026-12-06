@@ -142,6 +142,7 @@ export function resumen(carpeta) {
     total: lista.length,
     ok: lista.filter((c) => c.estado === 'ok').length,
     error: lista.filter((c) => c.estado === 'error').length,
+    sinRed: lista.filter((c) => c.estado === 'error' && c.error === 'Sin conexión').length,
     pendientes: lista.filter((c) => c.estado === 'espera' || c.estado === 'subiendo').length,
   };
 }

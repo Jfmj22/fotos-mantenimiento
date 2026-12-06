@@ -2,7 +2,7 @@
 // Siempre intenta primero la red SIN la caché HTTP del navegador (así no
 // se mezclan archivos viejos y nuevos) y si no hay conexión usa la copia
 // guardada. Las llamadas a Google no pasan por aquí.
-const CACHE = 'fotos-mtto-v22';
+const CACHE = 'fotos-mtto-v23';
 const ARCHIVOS = [
   './', 'index.html', 'css/estilos.css', 'manifest.json', 'icons/icon-192.png', 'icons/icono.svg',
   'js/app.js', 'js/api.js', 'js/config.js', 'js/pin.js', 'js/util.js', 'js/iconos.js',
@@ -186,5 +186,11 @@ self.addEventListener('message', (e) => {
 // Background Sync: Chrome despierta al trabajador cuando hay internet,
 // aunque la app esté cerrada.
 self.addEventListener('sync', (e) => {
-  if (e.tag === 'subir-fotos') e.waitUntil(reintentarErrores().then(procesarCola));
+  // Si al terminar aún quedan fotos (poca señal), falla a propósito para que
+  // Chrome vuelva a intentarlo más tarde.
+  if (e.tag === 'subir-fotos') {
+    e.waitUntil(reintentarErrores().then(procesarCola).then(async () => {
+      if ((await leerTodos()).some((r) => r.clave !== AJUSTES)) throw new Error('Quedan fotos por subir');
+    }));
+  }
 });

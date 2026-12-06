@@ -34,7 +34,7 @@ function pintar() {
   if (!r.total) { el.classList.add('oculto'); return; }
   el.classList.remove('oculto');
   el.innerHTML = `<div class="estado-fila">${r.pendientes ? '<span class="giro"></span>' : icono(r.error ? 'alerta' : 'check')}
-    <span>${r.pendientes ? `Subiendo ${r.ok} de ${r.total}…` : r.error ? `${r.error} no se subieron` : `${r.ok} fotos subidas`}</span>
+    <span>${r.pendientes ? `Subiendo ${r.ok} de ${r.total}…` : r.error ? (r.sinRed === r.error ? `Sin internet: ${r.error} esperan señal para subirse` : `${r.error} no se subieron`) : `${r.ok} fotos subidas`}</span>
     ${r.error && !r.pendientes ? '<button id="btn-reintentar-comp" class="btn-texto">Reintentar</button>' : ''}</div>
     <div class="progreso"><span style="width:${Math.round(((r.ok + r.error) / r.total) * 100)}%"></span></div>`;
 }

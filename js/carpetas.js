@@ -14,8 +14,35 @@ const OTRAS = '';              // carpetas sueltas, de antes de los periodos
 
 /* ---------- Datos ---------- */
 
+// La última lista se guarda en el equipo para poder abrirla sin internet.
+const CLAVE_LISTA = 'fm_lista_carpetas';
+
+function guardarLista() {
+  try { localStorage.setItem(CLAVE_LISTA, JSON.stringify(datos)); } catch { }
+}
+
+function listaGuardada() {
+  try { return JSON.parse(localStorage.getItem(CLAVE_LISTA)); } catch { return null; }
+}
+
+export let sinConexion = false;   // true si la lista que se ve es la guardada
+
 export async function obtenerCarpetas(forzar = false) {
-  if (!datos || forzar) datos = await llamar('carpetas');
+  if (!datos || forzar) {
+    try {
+      const nuevo = await llamar('carpetas');
+      // Las carpetas creadas sin internet siguen hasta que tengan fotos en el servidor.
+      const locales = (datos || listaGuardada())?.carpetas.filter((c) => c.local && !nuevo.carpetas.some((x) => x.id === c.id)) || [];
+      datos = { ...nuevo, carpetas: [...locales, ...nuevo.carpetas] };
+      sinConexion = false;
+      guardarLista();
+    } catch (err) {
+      const guardada = listaGuardada();
+      if (err.message !== 'Sin conexión' || !guardada) throw err;
+      datos = guardada;
+      sinConexion = true;
+    }
+  }
   return datos.carpetas;
 }
 
@@ -27,12 +54,22 @@ export function olvidarCarpetas() { datos = null; }
 
 async function crear(sector, periodo, fecha) {
   const ruta = `${periodo}/${fecha || fechaHoy()} ${sector.trim()}`;
-  const c = await llamar('crearCarpeta', { nombre: ruta });
+  let c;
+  try {
+    c = await llamar('crearCarpeta', { nombre: ruta });
+  } catch (err) {
+    if (err.message !== 'Sin conexión') throw err;
+    // Sin internet: la carpeta se anota aquí y el servidor la crea con la primera foto.
+    c = { id: ruta, nombre: ruta, fecha: Date.now(), local: true };
+    aviso('Sin internet: la carpeta se creará al subir las fotos', 5000);
+  }
   guardarReciente(sector.trim());
-  if (datos && !datos.carpetas.some((x) => x.id === c.id)) {
+  if (!datos) datos = listaGuardada() || { periodos: [], carpetas: [] };
+  if (!datos.carpetas.some((x) => x.id === c.id)) {
     datos.carpetas.unshift({ ...c, periodo });
     if (!datos.periodos.some((p) => p.nombre === periodo)) datos.periodos.unshift({ id: '', nombre: periodo });
   }
+  guardarLista();
   return c;
 }
 
@@ -136,6 +173,7 @@ export async function mostrarCarpetas(forzar = false) {
   try {
     await obtenerCarpetas(forzar);
     pintarLista();
+    if (sinConexion) aviso('Sin internet: se muestran las últimas carpetas guardadas', 5000);
   } catch (err) {
     cont.innerHTML = `<li class="vacio error">${icono('alerta')}<p>${escapar(err.message)}</p></li>`;
   }

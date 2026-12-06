@@ -1,6 +1,6 @@
 // Arranque: PIN, rol, rutas (#carpetas, #carpeta/ID, #ajustes, #subir).
 import { llamar } from './api.js';
-import { obtenerPin, obtenerRol, guardarPin, borrarPin, pinRecordado } from './pin.js';
+import { obtenerPin, obtenerRol, guardarPin, borrarPin, pinRecordado, guardarAcceso, verificarAcceso } from './pin.js';
 import { $, aviso } from './util.js';
 import { pintarIconos } from './iconos.js';
 import { iniciarCamara } from './camara.js';
@@ -74,7 +74,19 @@ async function entrar(e) {
   const msg = $('#pin-msg');
   msg.textContent = 'Verificando…';
   try {
-    const r = await llamar('ping', {}, pin);
+    let r;
+    try {
+      r = await llamar('ping', {}, pin);
+      guardarAcceso(pin, r.token, r.rol || 'admin');   // para poder entrar después sin internet
+    } catch (err) {
+      if (err.message !== 'Sin conexión') throw err;
+      // Sin internet: se compara el PIN con el guardado en este equipo.
+      r = await verificarAcceso(pin);
+      if (!r) throw new Error(localStorage.getItem('fm_offline')
+        ? 'Sin internet. PIN incorrecto'
+        : 'Sin internet. La primera vez hay que entrar con internet');
+      aviso('Sin internet: puedes tomar y subir fotos, se envían solas cuando vuelva la señal', 6000);
+    }
     guardarPin(r.token, $('#recordar').checked, r.rol || 'admin');   // se guarda la sesión, no el PIN
     $('#pin').value = '';
     msg.textContent = '';
@@ -94,7 +106,7 @@ async function cambiarPin(e) {
   if (!/^\d{4,8}$/.test(nuevo)) return (msg.textContent = 'Debe tener de 4 a 8 números');
   try {
     const r = await llamar('cambiarPin', { nuevoPin: nuevo });
-    if (r.token) guardarPin(r.token, pinRecordado(), 'admin');
+    if (r.token) { guardarPin(r.token, pinRecordado(), 'admin'); guardarAcceso(nuevo, r.token, 'admin'); }
     $('#nuevo-pin').value = '';
     msg.textContent = '✅ PIN cambiado';
   } catch (err) { msg.textContent = err.message; }
