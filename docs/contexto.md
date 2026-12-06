@@ -2,7 +2,9 @@
 
 > Leer este archivo al empezar un chat nuevo. Actualizarlo en cada cambio.
 
-## ▶ ESTADO ACTUAL Y CÓMO SEGUIR (actualizado 2026-12-05, noche)
+## ▶ ESTADO ACTUAL Y CÓMO SEGUIR (actualizado 2026-12-06)
+
+> **2026-12-06: `r2-migracion` se unió a `main` y se publicó. La app ya usa Cloudflare (Worker + R2), SIN migrar fotos** (el usuario decidió empezar limpio). Worker con PIN `1234` hasta que lo cambie en Ajustes. Las fotos viejas siguen intactas en Drive. Sigue SIN probarse en navegador. Las funciones `migrarAR2` quedan por si luego quiere pasar las fotos de Drive. Para volver a Drive: revertir el merge en `main`. Lo de abajo sobre `main` = Drive describe el estado anterior.
 
 ### Dónde está cada cosa
 - **`main`** = la app que el usuario usa hoy (GitHub Pages → `https://jfmj22.github.io/fotos-mantenimiento/`), con **Google Drive + Apps Script**. Funciona.
@@ -134,6 +136,7 @@ App web (PWA) de Jhon Faver Mendoza Javela para reemplazar WhatsApp al pasar las
 - [ ] Versión nativa Android con acceso por IP local.
 
 ## Historial
+- 2026-12-06 — **Cambio a Cloudflare en vivo**: `main` = app con Worker/R2, sin copiar fotos. Pendiente: que el usuario pruebe y cambie el PIN.
 - 2026-12-06 — Respuesta a "¿ya cambió todo a Cloudflare?": **no**; `main` (Drive) sigue siendo lo que usa la app, el bucket está vacío y `r2-migracion` sin unir ni probar en navegador. Se escribió el código de migración Drive → R2 (`migrarAjustes`, `migrarAR2`, `migrarReiniciar` en `Codigo.gs`); no se ejecutó ni se probó contra el Worker.
 - 2026-12-05 (noche) — **Inicio de la migración a Cloudflare R2**: bucket y Worker publicados; código en la rama `r2-migracion` (ver arriba). `main` sigue con Drive.
 - 2026-12-05 — Diagnóstico: los avisos de eliminar/restaurar muestran el error real del script, y Ajustes muestra la versión del script conectado (`VERSION_SCRIPT` en `js/ajustes.js`, subirla cuando cambie `Codigo.gs`). Caso: "No se pudieron eliminar 7" en el celular.
