@@ -472,3 +472,24 @@ body.en-papelera #vista-carpeta .barra { background: linear-gradient(135deg, #5b
   border: 0; background: none; color: #ffd54f; font-weight: 800; font-size: .95rem;
   padding: 4px 2px; cursor: pointer; white-space: nowrap;
 }
+
+/* ---------- Chulito: órdenes ya subidas a la plataforma ---------- */
+.lista-carpetas > li { position: relative; }
+.lista-carpetas > li:has(.chulo) .fila-carpeta { padding-right: 70px; }
+.chulo {
+  position: absolute; right: 14px; top: 50%; transform: translateY(-50%);
+  width: 40px; height: 40px; display: grid; place-items: center; padding: 0;
+  border: 2px solid var(--borde); border-radius: 12px; background: var(--blanco);
+  color: transparent; cursor: pointer;
+}
+.chulo svg { width: 22px; height: 22px; }
+.chulo.marcado { background: #1f9d55; border-color: #1f9d55; color: #fff; }
+.subida .fila-ico { background: #e3f6ea; color: #1f9d55; }
+
+.chulo-barra { color: var(--texto-3); }
+.chulo-barra.marcado { background: #1f9d55; color: #fff; }
+
+.btn-orden {
+  display: block; margin: 0 0 12px auto; padding: 8px 14px; border: 1px solid var(--borde);
+  border-radius: 999px; background: var(--blanco); color: var(--texto-2); font: inherit; font-size: .88rem; cursor: pointer;
+}
