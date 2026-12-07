@@ -68,6 +68,7 @@ function aplicarModo() {
   }
   $('#btn-editar-carpeta').classList.toggle('oculto', pap || !!seleccion);
   $('#btn-chulo-carpeta').classList.toggle('oculto', pap || !!seleccion);
+  $('#btn-borrar-carpeta').classList.toggle('oculto', pap || !!seleccion);
   pintarChulo();
 }
 
@@ -176,7 +177,7 @@ function entrarSeleccion(idInicial) {
   $('#acciones-normal').classList.add('oculto');
   $('#acciones-papelera').classList.add('oculto');
   $('#acciones-seleccion').classList.remove('oculto');
-  ['#btn-volver', '#btn-seleccionar', '#btn-editar-carpeta', '#btn-chulo-carpeta'].forEach((x) => $(x).classList.add('oculto'));
+  ['#btn-volver', '#btn-seleccionar', '#btn-editar-carpeta', '#btn-chulo-carpeta', '#btn-borrar-carpeta'].forEach((x) => $(x).classList.add('oculto'));
   ['#btn-cancelar-sel', '#btn-todas'].forEach((x) => $(x).classList.remove('oculto'));
   document.body.classList.add('seleccionando');
   pintar();
@@ -188,7 +189,7 @@ function salirSeleccion() {
   $('#acciones-normal').classList.toggle('oculto', esPapelera());
   $('#acciones-papelera').classList.toggle('oculto', !esPapelera());
   $('#acciones-seleccion').classList.add('oculto');
-  ['#btn-volver', '#btn-seleccionar', '#btn-editar-carpeta', '#btn-chulo-carpeta'].forEach((x) => $(x).classList.remove('oculto'));
+  ['#btn-volver', '#btn-seleccionar', '#btn-editar-carpeta', '#btn-chulo-carpeta', '#btn-borrar-carpeta'].forEach((x) => $(x).classList.remove('oculto'));
   ['#btn-cancelar-sel', '#btn-todas'].forEach((x) => $(x).classList.add('oculto'));
   document.body.classList.remove('seleccionando');
   if (actual) pintarCabecera();
@@ -329,6 +330,29 @@ async function eliminar(ids, alEmpezar) {
   return true;
 }
 
+// Eliminar la carpeta completa: sus fotos van a la Papelera (se pueden
+// restaurar 30 días) y la carpeta vacía se quita de la lista. Pide confirmación.
+async function eliminarCarpeta() {
+  if (!actual || esPapelera()) return;
+  if (resumen(actual.nombre).pendientes) return aviso('Espera a que terminen de subir las fotos para eliminar la carpeta', 4000);
+  const { titulo } = partirNombre(actual.nombre);
+  const n = archivos.length;
+  const detalle = n ? ` y sus ${n} ${n === 1 ? 'foto' : 'fotos'}` : '';
+  if (!confirm(`¿Eliminar la carpeta "${titulo}"${detalle}?\n\nLas fotos van a la papelera y se borran solas a los ${DIAS_PAPELERA} días.`)) return;
+  const carpeta = { ...actual };
+  const ids = archivos.map((a) => a.id);
+  aviso('Eliminando carpeta…', 60000);
+  try {
+    for (const lote of partir(ids, 15)) await llamar('eliminarArchivos', { ids: lote, carpetaId: carpeta.id });
+    await llamar('eliminarDefinitivo', { ids: [], carpetaId: carpeta.id });   // quita la carpeta ya vacía
+  } catch (err) {
+    return aviso(`No se pudo eliminar la carpeta: ${err.message}`, 8000);
+  }
+  olvidarCarpetas();
+  location.hash = '#carpetas';
+  aviso(`✅ Carpeta "${titulo}" eliminada${n ? ` · ${n} ${n === 1 ? 'foto' : 'fotos'} en la papelera` : ''}`, 5000);
+}
+
 // Vuelve a poner fotos en la grilla si se sigue viendo esa carpeta.
 function devolver(carpetaId, lista) {
   if (actual?.id !== carpetaId || !lista.length) return;
@@ -442,6 +466,7 @@ export function iniciarCarpeta() {
     pintarChulo();
     aviso(on ? '✅ Marcada: órdenes subidas' : 'Chulito quitado', 2500);
   });
+  $('#btn-borrar-carpeta').addEventListener('click', eliminarCarpeta);
   $('#btn-editar-carpeta').addEventListener('click', () => {
     if (!actual) return;
     // Las fotos pendientes van por nombre de carpeta: se espera a que terminen.
