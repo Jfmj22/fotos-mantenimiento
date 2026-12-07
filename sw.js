@@ -2,7 +2,7 @@
 // Siempre intenta primero la red SIN la caché HTTP del navegador (así no
 // se mezclan archivos viejos y nuevos) y si no hay conexión usa la copia
 // guardada. Las llamadas a Google no pasan por aquí.
-const CACHE = 'fotos-mtto-v23';
+const CACHE = 'fotos-mtto-v24';
 const ARCHIVOS = [
   './', 'index.html', 'css/estilos.css', 'manifest.json', 'icons/icon-192.png', 'icons/icono.svg',
   'js/app.js', 'js/api.js', 'js/config.js', 'js/pin.js', 'js/util.js', 'js/iconos.js',
@@ -45,16 +45,23 @@ self.addEventListener('fetch', (e) => {
     return;
   }
   if (e.request.method !== 'GET' || url.origin !== location.origin) return;
+  // Primero la red (para tener siempre lo más nuevo), pero sin señal la
+  // conexión puede quedarse "colgada" en vez de fallar: si en 3 s no responde
+  // y hay copia guardada, se usa la copia (la descarga sigue y la actualiza).
+  const red = fetch(e.request, { cache: 'no-cache' }).then((r) => {
+    if (r.ok) {
+      const copia = r.clone();
+      caches.open(CACHE).then((c) => c.put(e.request, copia));
+    }
+    return r;
+  });
+  e.waitUntil(red.catch(() => {}));
   e.respondWith(
-    fetch(e.request, { cache: 'no-cache' })
-      .then((r) => {
-        if (r.ok) {
-          const copia = r.clone();
-          caches.open(CACHE).then((c) => c.put(e.request, copia));
-        }
-        return r;
-      })
-      .catch(() => caches.match(e.request, { ignoreSearch: true }))
+    caches.match(e.request, { ignoreSearch: true }).then((guardada) => {
+      if (!guardada) return red;
+      const tarde = new Promise((res) => setTimeout(() => res(guardada), 3000));
+      return Promise.race([red, tarde]).catch(() => guardada);
+    })
   );
 });
 

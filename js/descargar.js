@@ -2,6 +2,20 @@
 import { bajarFoto } from './api.js';
 import { descargarBlob, enParalelo } from './util.js';
 
+// El componente ZIP se carga solo al descargar varias fotos. Antes iba en
+// index.html y, sin señal (conexión que no responde), frenaba el arranque de la app.
+function cargarJSZip() {
+  if (window.JSZip) return Promise.resolve();
+  return new Promise((res, rej) => {
+    const s = document.createElement('script');
+    s.src = 'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js';
+    const t = setTimeout(() => rej(new Error('No cargó el componente ZIP (revisa internet)')), 15000);
+    s.onload = () => { clearTimeout(t); res(); };
+    s.onerror = () => { clearTimeout(t); rej(new Error('No cargó el componente ZIP (revisa internet)')); };
+    document.head.appendChild(s);
+  });
+}
+
 export const bajarUna = (id) => bajarFoto(id);
 
 export async function descargarFotos(nombreZip, archivos, alEstado = () => {}, { siempreZip = false } = {}) {
@@ -14,7 +28,7 @@ export async function descargarFotos(nombreZip, archivos, alEstado = () => {}, {
     return { fallidas: [] };
   }
 
-  if (!window.JSZip) throw new Error('No cargó el componente ZIP (revisa internet)');
+  await cargarJSZip();
   const zip = new JSZip();
   const usados = new Set();
   const fallidas = [];
