@@ -1,8 +1,9 @@
 // Service worker: guarda la app para que abra rápido y sin internet.
-// Siempre intenta primero la red SIN la caché HTTP del navegador (así no
-// se mezclan archivos viejos y nuevos) y si no hay conexión usa la copia
-// guardada. Las llamadas a Google no pasan por aquí.
-const CACHE = 'fotos-mtto-v27';
+// Usa primero la copia guardada (abre al instante, con o sin señal) y en
+// segundo plano baja lo nuevo SIN la caché HTTP del navegador (así no se
+// mezclan archivos viejos y nuevos). Un cambio se ve en la 2.ª apertura.
+// ⚠️ Subir el número de CACHE en cada cambio de la app.
+const CACHE = 'fotos-mtto-v28';
 const ARCHIVOS = [
   './', 'index.html', 'css/estilos.css', 'manifest.json', 'icons/icon-192.png', 'icons/icono.svg',
   'js/app.js', 'js/api.js', 'js/config.js', 'js/pin.js', 'js/util.js', 'js/iconos.js',
@@ -45,22 +46,21 @@ self.addEventListener('fetch', (e) => {
     return;
   }
   if (e.request.method !== 'GET' || url.origin !== location.origin) return;
-  // Primero la red (para tener siempre lo más nuevo), pero sin señal la
-  // conexión puede quedarse "colgada" en vez de fallar: si en 3 s no responde
-  // y hay copia guardada, se usa la copia (la descarga sigue y la actualiza).
-  const red = fetch(e.request, { cache: 'no-cache' }).then((r) => {
-    if (r.ok) {
-      const copia = r.clone();
-      caches.open(CACHE).then((c) => c.put(e.request, copia));
-    }
-    return r;
-  });
-  e.waitUntil(red.catch(() => {}));
+  // Si hay copia guardada se usa AL INSTANTE (sin esperar a la red: en el
+  // túnel la conexión puede quedar "colgada" y la app tardaba ~15 s en abrir
+  // sin diseño). En segundo plano se baja la versión nueva y se guarda para la
+  // próxima apertura. Sin copia guardada se usa la red.
   e.respondWith(
     caches.match(e.request, { ignoreSearch: true }).then((guardada) => {
-      if (!guardada) return red;
-      const tarde = new Promise((res) => setTimeout(() => res(guardada), 3000));
-      return Promise.race([red, tarde]).catch(() => guardada);
+      const red = fetch(e.request, { cache: 'no-cache' }).then((r) => {
+        if (r.ok) {
+          const copia = r.clone();
+          caches.open(CACHE).then((c) => c.put(e.request, copia));
+        }
+        return r;
+      });
+      e.waitUntil(red.catch(() => {}));
+      return guardada || red;
     })
   );
 });
