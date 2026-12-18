@@ -3,7 +3,7 @@
 // segundo plano baja lo nuevo SIN la caché HTTP del navegador (así no se
 // mezclan archivos viejos y nuevos). Un cambio se ve en la 2.ª apertura.
 // ⚠️ Subir el número de CACHE en cada cambio de la app.
-const CACHE = 'fotos-mtto-v28';
+const CACHE = 'fotos-mtto-v29';
 const ARCHIVOS = [
   './', 'index.html', 'css/estilos.css', 'manifest.json', 'icons/icon-192.png', 'icons/icono.svg',
   'js/app.js', 'js/api.js', 'js/config.js', 'js/pin.js', 'js/util.js', 'js/iconos.js',

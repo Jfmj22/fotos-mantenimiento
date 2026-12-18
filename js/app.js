@@ -132,9 +132,29 @@ async function retomar() {
   if (n) aviso(`Retomando ${n} ${n === 1 ? 'foto pendiente' : 'fotos pendientes'}…`, 4000);
 }
 
+// Aviso en la pantalla del PIN: ¿la app ya quedó guardada para abrirse sin internet?
+async function revisarOffline() {
+  const el = $('#estado-offline');
+  let listo = false;
+  try {
+    if ('serviceWorker' in navigator && 'caches' in window) {
+      const claves = await caches.keys();
+      const k = claves.find((x) => x.startsWith('fotos-mtto'));
+      if (k && navigator.serviceWorker.controller) {
+        const c = await caches.open(k);
+        listo = !!(await c.match('js/app.js', { ignoreSearch: true })) && !!(await c.match('css/estilos.css', { ignoreSearch: true }));
+      }
+    }
+  } catch { }
+  el.classList.toggle('listo', listo);
+  el.textContent = listo ? '✓ Lista para usar sin internet' : 'Ábrela con internet una o dos veces para poder usarla sin señal';
+}
+
 /* ---------- Inicio ---------- */
 
 pintarIconos();
+revisarOffline();
+if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('controllerchange', () => setTimeout(revisarOffline, 1500));
 
 // Celular con "Sitio de escritorio": pantalla angosta pero ventana ancha.
 if (matchMedia('(pointer: coarse)').matches && screen.width < 700 && window.innerWidth > 900) {
